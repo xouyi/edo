@@ -1,0 +1,10 @@
+{
+  "version": "0.1.0",
+  "skills": ["edo-lesson", "edo-research", "edo-backlog", "edo-revise"],
+  "instructions": "instructions.md",
+  "agents": {
+    "claude": { "skillsDir": ".claude/skills", "instructionsFile": "CLAUDE.md" },
+    "codex": { "skillsDir": ".agents/skills", "instructionsFile": "AGENTS.md" },
+    "antigravity": { "skillsDir": ".agents/skills", "instructionsFile": "AGENTS.md" }
+  }
+}

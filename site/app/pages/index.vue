@@ -1,0 +1,121 @@
+<script setup lang="ts">
+import { Sparkles } from '@lucide/vue'
+
+useHead({ title: 'Bugün · edo' })
+
+interface Item {
+  project: { slug: string; title: string }
+  lesson: { slug: string; title: string; summary: string; minutes: number; level: string; kind: string; tags: string[]; version: number }
+  status: 'unread' | 'reading' | 'done'
+  scroll: number
+  openFeedback: number
+}
+interface Today {
+  goalMinutes: number
+  inProgress: Item[]
+  unread: Item[]
+  updated: Item[]
+  totals: { lessons: number; done: number }
+}
+
+const { data, error, status } = await useApiFetch<Today>('/api/app/today')
+
+const queue = computed(() => {
+  let sum = 0
+  return [...(data.value?.inProgress ?? []), ...(data.value?.unread ?? [])].map((i) => {
+    sum += i.lesson.minutes
+    return { ...i, total: sum, beyondGoal: sum - i.lesson.minutes >= (data.value?.goalMinutes ?? 60) }
+  })
+})
+const planned = computed(() => Math.min(queue.value.at(-1)?.total ?? 0, data.value?.goalMinutes ?? 60))
+const today = new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })
+const href = (i: Item) => `/projects/${i.project.slug}/${i.lesson.slug}`
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <header class="flex flex-col gap-3">
+      <div>
+        <p class="text-sm capitalize text-muted-foreground">{{ today }}</p>
+        <h1 class="text-2xl font-bold">Bugün</h1>
+      </div>
+      <div v-if="data && queue.length" class="flex flex-col gap-1.5">
+        <div class="flex justify-between text-sm">
+          <span>Sıradaki okuma</span>
+          <span class="text-muted-foreground">{{ planned }} / {{ data.goalMinutes }} dk hedef</span>
+        </div>
+        <ElfProgress :model-value="planned" :max="data.goalMinutes" label="Günlük okuma hedefi" />
+      </div>
+    </header>
+
+    <ElfSkeleton v-if="status === 'pending'" class="h-32 w-full" />
+    <ElfAlert v-else-if="error" variant="destructive">
+      <ElfAlertTitle>Yüklenemedi</ElfAlertTitle>
+      <ElfAlertDescription>Dersler getirilirken bir hata oluştu. Sayfayı yenile.</ElfAlertDescription>
+    </ElfAlert>
+
+    <template v-else-if="data">
+      <PushHelp
+        v-if="data.totals.lessons === 0"
+        title="Henüz ders yok"
+        description="Bir kodlama ajanı .edo/ klasörüne ders yazdığında, edo push ile buraya yüklenir."
+      />
+
+      <template v-else>
+        <!-- SLOT review-queue: the spaced-repetition agent renders "bugün tekrar edilecek sorular" here. -->
+        <section id="review-queue" data-slot="review-queue" aria-labelledby="review-h">
+          <ElfCard class="border-dashed">
+            <ElfCardContent class="flex items-center gap-3 py-4 text-sm text-muted-foreground">
+              <Sparkles class="size-4 shrink-0" />
+              <span id="review-h">Bugün tekrar edilecek sorular burada görünecek.</span>
+            </ElfCardContent>
+          </ElfCard>
+        </section>
+
+        <section v-if="queue.length" aria-labelledby="queue-h" class="flex flex-col gap-3">
+          <h2 id="queue-h" class="text-lg font-semibold">Okuma sırası</h2>
+          <div class="grid gap-3 lg:grid-cols-2">
+            <LessonRow
+              v-for="i in queue"
+              :key="i.project.slug + i.lesson.slug"
+              :to="href(i)"
+              :title="i.lesson.title"
+              :summary="i.lesson.summary"
+              :minutes="i.lesson.minutes"
+              :level="i.lesson.level"
+              :kind="i.lesson.kind"
+              :tags="i.lesson.tags"
+              :version="i.lesson.version"
+              :status="i.status"
+              :scroll="i.scroll"
+              :open-feedback="i.openFeedback"
+              :project="i.project.title"
+              :total="i.total"
+              :dim="i.beyondGoal"
+            />
+          </div>
+        </section>
+        <p v-else class="text-sm text-muted-foreground">Okunacak ders kalmadı. Yeni dersler için ajanından iste.</p>
+
+        <section v-if="data.updated.length" aria-labelledby="upd-h" class="flex flex-col gap-3">
+          <h2 id="upd-h" class="text-lg font-semibold">Güncellendi</h2>
+          <p class="-mt-2 text-sm text-muted-foreground">Bitirdiğin bu derslerin yeni bir sürümü var.</p>
+          <div class="grid gap-3 lg:grid-cols-2">
+            <LessonRow
+              v-for="i in data.updated"
+              :key="i.project.slug + i.lesson.slug"
+              :to="href(i)"
+              :title="i.lesson.title"
+              :summary="i.lesson.summary"
+              :minutes="i.lesson.minutes"
+              :version="i.lesson.version"
+              :status="i.status"
+              :project="i.project.title"
+              updated
+            />
+          </div>
+        </section>
+      </template>
+    </template>
+  </div>
+</template>

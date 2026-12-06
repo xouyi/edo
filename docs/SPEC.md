@@ -81,10 +81,10 @@ in the project. `EDO_SITE` and `EDO_API_KEY` override it.
 | `edo init`                    | Creates `.edo/`, installs skills for the chosen agents, patches agent instruction files. Safe to re-run. |
 | `edo update`                  | Re-installs skills and instruction snippets from the CLI's bundled version. |
 | `edo login`                   | Stores site URL and API key after checking them with `GET /me`.     |
-| `edo new <slug>`              | Scaffolds `lessons/<slug>/lesson.md` from the template.             |
+| `edo new <slug>`              | Scaffolds `lessons/<slug>/lesson.md` from the template. Takes only the slug; the author edits the frontmatter. |
 | `edo validate [slug...]`      | Schema, file references, secret scan, live video check. Exit 1 on any issue. |
 | `edo status`                  | Local lessons vs. pushed state vs. site (changed, unpushed, open feedback). |
-| `edo push [slug...]`          | Validates, then uploads every lesson whose hash differs from the site's. |
+| `edo push [slug...]`          | Validates, then uploads every lesson whose hash differs from the site's. `--message "<note>"` records what changed; `--dry-run` uploads nothing. |
 | `edo pull`                    | Writes open feedback into `.edo/feedback/`.                         |
 | `edo feedback resolve <id>...`| Marks feedback as handled on the site.                              |
 | `edo video check <url>...`    | Prints title and channel for each URL, exit 1 if any does not exist. For agents to verify links before writing them into a lesson. |
@@ -151,9 +151,8 @@ file part per entry of `manifest.files`, with the part's field name equal to the
 The server:
 
 1. validates the manifest, checks every listed file is present and its sha256 and size match;
-2. recomputes `contentHash` from the manifest (`contentHash()` over `lesson.md`/`quiz.yaml` is not
-   possible server-side, so it trusts the client hash only as an identity: same hash as the latest
-   version → `{ created: false }`, nothing stored);
+2. uses `contentHash` only as an identity, never as proof of integrity: when it equals the latest
+   version's hash it answers `{ created: false }` with that version and stores nothing;
 3. otherwise stores the files in the private storage bucket under
    `<user>/<project>/<lesson>/<sha256><ext>` (content-addressed, so unchanged files are not
    re-uploaded across versions), inserts version `latest + 1`, and syncs quiz cards by question id.
