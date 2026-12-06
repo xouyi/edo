@@ -1,0 +1,13 @@
+{
+  "name": "@xouyi/edo",
+  "version": "0.1.0",
+  "description": "edo CLI: turn what you did not understand into lessons and read them on your own site",
+  "type": "module",
+  "bin": { "edo": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@edo/format": "workspace:*"
+  }
+}

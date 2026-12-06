@@ -1,0 +1,14 @@
+{
+  "name": "edo-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "cli"],
+  "scripts": {
+    "test": "bun test packages cli",
+    "typecheck": "bun run --filter '*' typecheck"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.9.0"
+  }
+}

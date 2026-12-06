@@ -1,0 +1,180 @@
+# edo specification
+
+edo turns "I let the AI do it but did not really understand it" into short lessons, and puts
+them on a private site that is comfortable to read on a phone. One hour a day on the site
+replaces reading markdown files in a code editor.
+
+This document is the contract between the four parts of the repo. `packages/format` is the
+executable form of sections 2 and 5: when this text and the zod schemas disagree, the schemas win.
+
+## 1. Parts
+
+| Path               | What it is                                                                 |
+| ------------------ | -------------------------------------------------------------------------- |
+| `packages/format/` | Zod schemas, parsers, content hash. Imported by the CLI and the site.      |
+| `cli/`             | `edo` command (Bun + TypeScript). Scaffolds `.edo/`, validates, pushes.    |
+| `skills/`          | Agent skills that write lessons, plus the manifest that says where each coding agent wants them. |
+| `site/`            | Nuxt 4 + ElfUI + Supabase. Reading, video, quiz, spaced repetition, chat.  |
+| `supabase/`        | SQL migrations for the site's database.                                    |
+
+Flow: a coding agent (Claude Code, Codex, Antigravity) follows a skill and writes a lesson into
+`.edo/lessons/` → `edo push` validates it and uploads it → the site stores it as a new version →
+the learner reads it and leaves feedback → `edo pull` brings the feedback back → the agent revises
+the lesson → `edo push` again.
+
+**The project folder is the single source of truth for lesson content.** The site never edits a
+lesson. It only adds things around it (progress, feedback, quiz state, chat).
+
+Every topic is a project: a folder with `.edo/` in it. A codebase is a project; "learn Raft from
+scratch" is also a project, in its own folder, with `kind: research` lessons.
+
+## 2. `.edo/` layout
+
+```
+.edo/
+  config.yaml              project settings (projectConfigSchema)
+  backlog.md               lesson candidates the agent noted while working
+  state.json               push state per lesson, written by the CLI (committed)
+  feedback/<lesson>.md     open feedback pulled from the site, written by the CLI
+  lessons/
+    <lesson-slug>/
+      lesson.md            frontmatter (lessonFrontmatterSchema) + markdown body
+      quiz.yaml            optional (quizSchema)
+      assets/              images and short clips referenced from the body
+      html/                self-contained interactive pages listed in frontmatter `html`
+```
+
+Rules:
+
+- Slugs are kebab-case (`SLUG_RE`). The lesson slug is its directory name and never changes:
+  it is the lesson's identity on the site.
+- `lesson.md` is plain CommonMark + GFM (tables, task lists, fenced code with a language tag).
+  No MDX, no custom directives, so it reads fine anywhere. Images use relative paths:
+  `![alt](assets/flow.png)`.
+- A lesson takes at most 20 minutes (`minutes`). Longer topics are split into several lessons
+  ordered with `order`.
+- Videos are YouTube links in frontmatter `videos`. They must exist: `edo validate` checks each
+  one against YouTube's oEmbed endpoint and fails on any that does not resolve.
+- `html/*.html` pages are single self-contained files (inline CSS and JS, no external requests).
+  The site shows them in a sandboxed iframe.
+- Quiz question `id`s are permanent. Spaced-repetition state is keyed by them, so editing a
+  prompt keeps the learner's history but renaming an id resets it.
+- Allowed file types and size limits: `CONTENT_TYPES`, `MAX_FILE_BYTES`, `MAX_LESSON_BYTES`.
+
+`state.json`:
+
+```json
+{ "lessons": { "<slug>": { "contentHash": "<sha256>", "version": 3, "pushedAt": "<ISO date>" } } }
+```
+
+`feedback/<lesson>.md` is regenerated on every `edo pull` and deleted when nothing is open.
+It lists each open item with its id, kind, the quoted lesson text and the learner's comment, in a
+form an agent can read and act on.
+
+## 3. CLI
+
+Global config (site URL and API key) lives in `~/.config/edo/config.json` with mode 0600, never
+in the project. `EDO_SITE` and `EDO_API_KEY` override it.
+
+| Command                       | Does                                                                |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `edo init`                    | Creates `.edo/`, installs skills for the chosen agents, patches agent instruction files. Safe to re-run. |
+| `edo update`                  | Re-installs skills and instruction snippets from the CLI's bundled version. |
+| `edo login`                   | Stores site URL and API key after checking them with `GET /me`.     |
+| `edo new <slug>`              | Scaffolds `lessons/<slug>/lesson.md` from the template.             |
+| `edo validate [slug...]`      | Schema, file references, secret scan, live video check. Exit 1 on any issue. |
+| `edo status`                  | Local lessons vs. pushed state vs. site (changed, unpushed, open feedback). |
+| `edo push [slug...]`          | Validates, then uploads every lesson whose hash differs from the site's. |
+| `edo pull`                    | Writes open feedback into `.edo/feedback/`.                         |
+| `edo feedback resolve <id>...`| Marks feedback as handled on the site.                              |
+| `edo video check <url>...`    | Prints title and channel for each URL, exit 1 if any does not exist. For agents to verify links before writing them into a lesson. |
+
+Every command supports `--json` for machine-readable output, because agents call the CLI.
+Exit codes: 0 ok, 1 validation or remote failure, 2 usage error.
+
+Secret scan: before a lesson leaves the machine, `validate` and `push` search `lesson.md`,
+`quiz.yaml` and `html/*` for things that look like credentials (private key blocks, common token
+prefixes such as `sk-`, `ghp_`, `AKIA`, `xox`, JWTs, `password=`/`secret=` assignments with
+literal values). A hit is an error unless the line ends with the comment `edo:allow-secret`.
+
+## 4. Skills and agent integration
+
+`skills/` holds agent-neutral skill folders (`<name>/SKILL.md` plus reference files) and one
+manifest, `skills/manifest.json`, that tells the CLI where each agent expects them:
+
+```json
+{
+  "version": "0.1.0",
+  "skills": ["edo-lesson", "edo-research", "edo-backlog", "edo-revise"],
+  "instructions": "instructions.md",
+  "agents": {
+    "claude": { "skillsDir": ".claude/skills", "instructionsFile": "CLAUDE.md" },
+    "codex": { "skillsDir": "<verified path>", "instructionsFile": "AGENTS.md" },
+    "antigravity": { "skillsDir": "<verified path>", "instructionsFile": "<verified path>" }
+  }
+}
+```
+
+`edo init` copies every skill folder to `<skillsDir>/<skill>/` for each chosen agent and inserts
+`skills/instructions.md` into `instructionsFile` between the markers `<!-- edo:start -->` and
+`<!-- edo:end -->` (creating the file if needed, replacing the block if present, touching nothing
+else). If an agent has no skill mechanism, `skillsDir` is `null` and its instructions block tells
+it to read the skill files from `.edo/skills/`, where the CLI then copies them. The CLI treats
+the manifest as data: adding an agent means editing the manifest, not the CLI.
+
+Skills:
+
+- `edo-lesson`: write a lesson about something in the current codebase. Holds the house style
+  so the user never has to repeat it.
+- `edo-research`: research a topic from scratch on the web and write a short series of lessons.
+- `edo-backlog`: note lesson candidates in `.edo/backlog.md` during normal work, and turn
+  backlog entries into lessons on request.
+- `edo-revise`: run `edo pull`, read `.edo/feedback/`, revise the lessons, resolve the feedback,
+  push.
+
+## 5. HTTP API (CLI → site)
+
+Base path `/api/v1`. Auth: `Authorization: Bearer edo_<key>`. Errors: non-2xx with `ApiError`.
+Types and schemas are in `packages/format/src/schema.ts`.
+
+| Method and path                                        | Body                         | Response              |
+| ------------------------------------------------------ | ---------------------------- | --------------------- |
+| `GET /me`                                              |                              | `MeResponse`          |
+| `PUT /projects/:project`                               | `projectUpsertSchema` (JSON) | `{ slug }`            |
+| `GET /projects/:project/lessons`                       |                              | `ListLessonsResponse` |
+| `POST /projects/:project/lessons/:lesson/versions`     | multipart, see below         | `PushLessonResponse`  |
+| `GET /projects/:project/feedback?status=open\|all`     |                              | `ListFeedbackResponse`|
+| `POST /feedback/:id/resolve`                           |                              | `{ ok: true }`        |
+
+Push is `multipart/form-data`: a `manifest` field holding `lessonManifestSchema` as JSON, and one
+file part per entry of `manifest.files`, with the part's field name equal to the entry's `path`.
+The server:
+
+1. validates the manifest, checks every listed file is present and its sha256 and size match;
+2. recomputes `contentHash` from the manifest (`contentHash()` over `lesson.md`/`quiz.yaml` is not
+   possible server-side, so it trusts the client hash only as an identity: same hash as the latest
+   version → `{ created: false }`, nothing stored);
+3. otherwise stores the files in the private storage bucket under
+   `<user>/<project>/<lesson>/<sha256><ext>` (content-addressed, so unchanged files are not
+   re-uploaded across versions), inserts version `latest + 1`, and syncs quiz cards by question id.
+
+404 for an unknown project (the CLI calls `PUT /projects/:project` first). 413 over the limits.
+
+## 6. Site
+
+- Closed system: no public sign-up. Supabase Auth with email + password; an account exists only
+  if created in the Supabase dashboard, and the server additionally checks the email against the
+  `EDO_ALLOWED_EMAILS` allow-list. Everything except `/login` requires a session.
+- API keys: created and revoked in Settings. Shown once, stored as a sha256 hash plus a short
+  prefix, format `edo_<32+ random base62 chars>`. Each key has a name and a last-used time.
+- Every table has row-level security: a user sees only their own rows. API-key requests run
+  server-side with the service role and always filter by the key's owner.
+- AI features call the Claude API from server routes only, with the user's `ANTHROPIC_API_KEY`
+  from the server environment. The key never reaches the browser.
+- Lesson HTML pages and markdown are untrusted input: markdown is sanitised, HTML pages render in
+  `<iframe sandbox="allow-scripts">` without `allow-same-origin`.
+
+Data model (see `supabase/migrations`): `api_keys`, `projects`, `lessons`, `lesson_versions`
+(frontmatter, body, quiz, files, content hash, version number), `progress`, `feedback`,
+`quiz_cards` (one per question: due date, interval, ease, repetitions), `quiz_reviews`,
+`chat_messages`.
