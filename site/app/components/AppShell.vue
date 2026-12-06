@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { BookOpen, CircleHelp, FolderKanban, LogOut, RotateCcw, Settings } from '@lucide/vue'
+import { BookOpen, CircleHelp, FolderKanban, LogOut, Palette, RotateCcw, Settings } from '@lucide/vue'
 import { useSidebar } from '@xouyi/elfui'
 
 const route = useRoute()
 const supabase = useSupabaseClient()
 const { setOpenMobile } = useSidebar()
+const { theme, themes, setTheme } = useElfTheme<string>()
+const nextTheme = () => setTheme(themes[(themes.indexOf(theme.value) + 1) % themes.length] ?? theme.value)
 const { summary, refresh: refreshReview } = useReviewSummary()
 onMounted(refreshReview)
 watch(() => route.path, refreshReview)
@@ -59,10 +61,11 @@ async function signOut() {
       <ElfSidebarFooter>
         <ElfSidebarMenu>
           <ElfSidebarMenuItem>
-            <div class="flex items-center gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-              <ElfThemeSwitcher variant="toggle" label="Theme" />
-              <span class="text-sm text-muted-foreground group-data-[collapsible=icon]:hidden">Theme</span>
-            </div>
+            <ElfSidebarMenuButton :tooltip="`Theme: ${theme}`" @click="nextTheme">
+              <Palette />
+              <span>Theme</span>
+              <span class="ml-auto text-xs capitalize text-muted-foreground">{{ theme }}</span>
+            </ElfSidebarMenuButton>
           </ElfSidebarMenuItem>
           <ElfSidebarMenuItem>
             <ElfSidebarMenuButton tooltip="Sign out" @click="signOut">

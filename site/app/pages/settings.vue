@@ -75,15 +75,19 @@ async function revoke() {
         </p>
       </div>
 
-      <form class="flex flex-col gap-2 sm:flex-row sm:items-end" @submit.prevent="create">
-        <ElfField label="Key name" description="For example: laptop, work computer" class="flex-1">
-          <ElfFieldControl>
-            <ElfInput v-model="name" :maxlength="80" autocomplete="off" />
-          </ElfFieldControl>
-        </ElfField>
-        <ElfButton type="submit" :loading="creating" :disabled="!name.trim()">
-          <KeyRound />Create key
-        </ElfButton>
+      <form class="flex flex-col gap-2" @submit.prevent="create">
+        <!-- The hint sits below the row, so the button lines up with the input, not with the hint. -->
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <ElfField label="Key name" class="flex-1">
+            <ElfFieldControl>
+              <ElfInput v-model="name" :maxlength="80" autocomplete="off" aria-describedby="key-name-hint" />
+            </ElfFieldControl>
+          </ElfField>
+          <ElfButton type="submit" :loading="creating" :disabled="!name.trim()">
+            <KeyRound />Create key
+          </ElfButton>
+        </div>
+        <p id="key-name-hint" class="text-sm text-muted-foreground">For example: laptop, work computer</p>
       </form>
 
       <p v-if="error" role="alert" class="text-destructive-text">Could not load keys.</p>
