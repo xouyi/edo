@@ -10,7 +10,7 @@ export default defineNuxtConfig({
     theme: 'darkelf',
     themes: ['woodelf', 'moonelf', 'seaelf', 'nova'],
     persist: 'cookie',
-    locale: 'tr',
+    locale: 'en',
   },
 
   supabase: {
@@ -37,7 +37,7 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      htmlAttrs: { lang: 'tr' },
+      htmlAttrs: { lang: 'en' },
       title: 'edo',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },

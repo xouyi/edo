@@ -32,7 +32,7 @@ async function send() {
   sending.value = true
   failure.value = ''
   streaming.value = ''
-  const shown = q ? `Dersten seçtiğim kısım:\n> ${q}\n\n${message}` : message
+  const shown = q ? `From the lesson:\n> ${q}\n\n${message}` : message
   messages.value.push({ id: `tmp-${Date.now()}`, role: 'user', content: shown })
   text.value = ''
   quote.value = ''
@@ -101,9 +101,9 @@ async function clearChat() {
     await api(base.value, { method: 'DELETE' })
     messages.value = []
     failure.value = ''
-    toast.success('Sohbet temizlendi')
+    toast.success('Chat cleared')
   } catch (e) {
-    toast.error('Temizlenemedi', { description: errorMessage(e) })
+    toast.error('Could not clear the chat', { description: errorMessage(e) })
   }
 }
 </script>
@@ -111,32 +111,32 @@ async function clearChat() {
 <template>
   <div class="flex max-w-2xl flex-col gap-4">
     <ElfSkeleton v-if="status === 'pending' && !data" class="h-32 w-full" />
-    <ElfAlert v-else-if="error" variant="destructive"><ElfAlertTitle>Sohbet yüklenemedi</ElfAlertTitle></ElfAlert>
+    <ElfAlert v-else-if="error" variant="destructive"><ElfAlertTitle>Could not load the chat</ElfAlertTitle></ElfAlert>
 
     <template v-else>
       <AiNotice v-if="data && !data.ai" />
 
       <div v-if="messages.length" class="flex items-center justify-between gap-2">
-        <p class="text-sm text-muted-foreground">Bu ders hakkındaki sohbet</p>
+        <p class="text-sm text-muted-foreground">Chat about this lesson</p>
         <ElfAlertDialog v-model:open="clearOpen">
           <ElfAlertDialogTrigger as-child>
-            <ElfButton variant="ghost" size="sm" :disabled="sending"><Trash2 />Sohbeti temizle</ElfButton>
+            <ElfButton variant="ghost" size="sm" :disabled="sending"><Trash2 />Clear chat</ElfButton>
           </ElfAlertDialogTrigger>
           <ElfAlertDialogContent>
             <ElfAlertDialogHeader>
-              <ElfAlertDialogTitle>Sohbet silinsin mi?</ElfAlertDialogTitle>
-              <ElfAlertDialogDescription>Bu dersteki tüm sorular ve yanıtlar silinir. Geri alınamaz.</ElfAlertDialogDescription>
+              <ElfAlertDialogTitle>Delete this chat?</ElfAlertDialogTitle>
+              <ElfAlertDialogDescription>All questions and answers for this lesson will be deleted. This cannot be undone.</ElfAlertDialogDescription>
             </ElfAlertDialogHeader>
             <ElfAlertDialogFooter>
-              <ElfAlertDialogCancel>Vazgeç</ElfAlertDialogCancel>
-              <ElfAlertDialogAction variant="destructive" @click="clearChat">Sil</ElfAlertDialogAction>
+              <ElfAlertDialogCancel>Cancel</ElfAlertDialogCancel>
+              <ElfAlertDialogAction variant="destructive" @click="clearChat">Delete</ElfAlertDialogAction>
             </ElfAlertDialogFooter>
           </ElfAlertDialogContent>
         </ElfAlertDialog>
       </div>
 
       <p v-if="!messages.length && !sending" class="text-sm text-muted-foreground">
-        Dersle ilgili aklına takılanı sor. Metni seçip “Bunu sor” dersen seçtiğin kısım soruya eklenir. Yanıtlar kısa tutulur ve dersi temel alır.
+        Ask anything about this lesson. Select text and tap “Ask about this” to attach it to your question. Answers are short and based on the lesson.
       </p>
 
       <ul class="flex flex-col gap-3" aria-live="polite">
@@ -152,7 +152,7 @@ async function clearChat() {
         <li v-if="sending" class="flex justify-start">
           <div class="min-w-0 max-w-[92%] rounded-xl border bg-card px-3 py-2 text-sm">
             <ClientOnly v-if="streaming"><ElfMarkdown :source="streaming" /></ClientOnly>
-            <span v-else class="flex items-center gap-2 text-muted-foreground"><ElfSpinner size="sm" />Düşünüyor…</span>
+            <span v-else class="flex items-center gap-2 text-muted-foreground"><ElfSpinner size="sm" />Thinking…</span>
           </div>
         </li>
       </ul>
@@ -163,9 +163,9 @@ async function clearChat() {
       <form class="flex flex-col gap-2" @submit.prevent="send">
         <div v-if="quote" class="flex items-start gap-2 rounded-lg border bg-muted/40 p-2 text-sm">
           <blockquote class="line-clamp-3 min-w-0 flex-1 border-l-2 pl-2 text-muted-foreground">{{ quote }}</blockquote>
-          <ElfButton type="button" variant="ghost" size="icon" aria-label="Seçili metni kaldır" @click="quote = ''"><X /></ElfButton>
+          <ElfButton type="button" variant="ghost" size="icon" aria-label="Remove selected text" @click="quote = ''"><X /></ElfButton>
         </div>
-        <ElfLabel for="chat-input" class="sr-only">Sorun</ElfLabel>
+        <ElfLabel for="chat-input" class="sr-only">Your question</ElfLabel>
         <ElfTextarea
           id="chat-input"
           v-model="text"
@@ -173,13 +173,13 @@ async function clearChat() {
           :rows="2"
           :maxlength="MAX"
           :disabled="data?.ai === false"
-          placeholder="Bu dersle ilgili bir soru sor"
+          placeholder="Ask a question about this lesson"
           class="max-h-48"
           @keydown="onKey"
         />
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs text-muted-foreground">{{ text.length }} / {{ MAX }}</span>
-          <ElfButton type="submit" :loading="sending" :disabled="!canSend || data?.ai === false"><SendHorizontal />Gönder</ElfButton>
+          <ElfButton type="submit" :loading="sending" :disabled="!canSend || data?.ai === false"><SendHorizontal />Send</ElfButton>
         </div>
       </form>
     </template>

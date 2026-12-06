@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Check, Copy, KeyRound } from '@lucide/vue'
 
-useHead({ title: 'Ayarlar · edo' })
+useHead({ title: 'Settings · edo' })
 
 interface Key { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null }
 
@@ -26,7 +26,7 @@ async function create() {
     name.value = ''
     await refresh()
   } catch (e) {
-    toast.error('Anahtar oluşturulamadı', { description: errorMessage(e) })
+    toast.error('Could not create the key', { description: errorMessage(e) })
   } finally {
     creating.value = false
   }
@@ -38,7 +38,7 @@ async function copy() {
     await navigator.clipboard.writeText(newKey.value)
     copied.value = true
   } catch {
-    toast.warning('Kopyalanamadı', { description: 'Anahtarı elle seçip kopyala.' })
+    toast.warning('Could not copy', { description: 'Select the key and copy it by hand.' })
   }
 }
 
@@ -52,10 +52,10 @@ async function revoke() {
   if (!k) return
   try {
     await api(`/api/app/keys/${k.id}/revoke`, { method: 'POST' })
-    toast.success('Anahtar iptal edildi', { description: k.name })
+    toast.success('Key revoked', { description: k.name })
     await refresh()
   } catch (e) {
-    toast.error('İptal edilemedi', { description: errorMessage(e) })
+    toast.error('Could not revoke the key', { description: errorMessage(e) })
   }
 }
 </script>
@@ -63,35 +63,35 @@ async function revoke() {
 <template>
   <div class="flex max-w-3xl flex-col gap-8">
     <header>
-      <h1 class="text-2xl font-bold">Ayarlar</h1>
-      <p v-if="me.data.value" class="text-sm text-muted-foreground">{{ me.data.value.email }} olarak giriş yaptın.</p>
+      <h1 class="text-2xl font-bold">Settings</h1>
+      <p v-if="me.data.value" class="text-sm text-muted-foreground">Signed in as {{ me.data.value.email }}.</p>
     </header>
 
     <section class="flex flex-col gap-4" aria-labelledby="keys-h">
       <div>
-        <h2 id="keys-h" class="text-lg font-semibold">API anahtarları</h2>
+        <h2 id="keys-h" class="text-lg font-semibold">API keys</h2>
         <p class="text-sm text-muted-foreground">
-          <code>edo login</code> komutu bu anahtarla siteye bağlanır. Anahtar yalnızca oluşturulurken bir kez gösterilir; sitede yalnızca özeti saklanır.
+          <code>edo login</code> uses a key to connect to this site. A key is shown once, when you create it; the site only keeps a hash of it.
         </p>
       </div>
 
       <form class="flex flex-col gap-2 sm:flex-row sm:items-end" @submit.prevent="create">
-        <ElfField label="Anahtar adı" description="Örn. dizüstü, iş bilgisayarı" class="flex-1">
+        <ElfField label="Key name" description="For example: laptop, work computer" class="flex-1">
           <ElfFieldControl>
             <ElfInput v-model="name" :maxlength="80" autocomplete="off" />
           </ElfFieldControl>
         </ElfField>
         <ElfButton type="submit" :loading="creating" :disabled="!name.trim()">
-          <KeyRound />Anahtar oluştur
+          <KeyRound />Create key
         </ElfButton>
       </form>
 
-      <p v-if="error" role="alert" class="text-destructive-text">Anahtarlar yüklenemedi.</p>
+      <p v-if="error" role="alert" class="text-destructive-text">Could not load keys.</p>
       <ElfEmpty v-else-if="!data?.keys.length">
         <ElfEmptyHeader>
           <ElfEmptyMedia variant="icon"><KeyRound /></ElfEmptyMedia>
-          <ElfEmptyTitle>Henüz anahtar yok</ElfEmptyTitle>
-          <ElfEmptyDescription>CLI'ı bağlamak için yukarıdan bir anahtar oluştur, sonra terminalde <code>edo login</code> çalıştır.</ElfEmptyDescription>
+          <ElfEmptyTitle>No keys yet</ElfEmptyTitle>
+          <ElfEmptyDescription>Create a key above, then run <code>edo login</code> in your terminal.</ElfEmptyDescription>
         </ElfEmptyHeader>
       </ElfEmpty>
       <ul v-else class="flex flex-col gap-2">
@@ -101,14 +101,14 @@ async function revoke() {
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="truncate font-medium">{{ k.name }}</span>
-                  <ElfBadge v-if="k.revokedAt" variant="destructive">İptal edildi</ElfBadge>
+                  <ElfBadge v-if="k.revokedAt" variant="destructive">Revoked</ElfBadge>
                 </div>
                 <p class="text-xs text-muted-foreground">
-                  <code>{{ k.prefix }}…</code> · oluşturuldu {{ formatDate(k.createdAt) }} ·
-                  {{ k.lastUsedAt ? `son kullanım ${formatDateTime(k.lastUsedAt)}` : 'hiç kullanılmadı' }}
+                  <code>{{ k.prefix }}…</code> · created {{ formatDate(k.createdAt) }} ·
+                  {{ k.lastUsedAt ? `last used ${formatDateTime(k.lastUsedAt)}` : 'never used' }}
                 </p>
               </div>
-              <ElfButton v-if="!k.revokedAt" variant="outline" size="sm" @click="revoking = k; confirmOpen = true">İptal et</ElfButton>
+              <ElfButton v-if="!k.revokedAt" variant="outline" size="sm" @click="revoking = k; confirmOpen = true">Revoke</ElfButton>
             </ElfCardContent>
           </ElfCard>
         </li>
@@ -118,17 +118,17 @@ async function revoke() {
     <ElfDialog v-model:open="showKey">
       <ElfDialogContent>
         <ElfDialogHeader>
-          <ElfDialogTitle>Anahtarın hazır</ElfDialogTitle>
-          <ElfDialogDescription>Şimdi kopyala: bu pencere kapanınca anahtarı bir daha göremezsin.</ElfDialogDescription>
+          <ElfDialogTitle>Your key is ready</ElfDialogTitle>
+          <ElfDialogDescription>Copy it now. You cannot see it again after you close this window.</ElfDialogDescription>
         </ElfDialogHeader>
         <div class="flex items-center gap-2">
           <code class="min-w-0 flex-1 select-all break-all rounded-md bg-muted p-3 text-sm">{{ newKey }}</code>
-          <ElfButton variant="outline" size="icon" aria-label="Anahtarı kopyala" @click="copy">
+          <ElfButton variant="outline" size="icon" aria-label="Copy key" @click="copy">
             <Check v-if="copied" /><Copy v-else />
           </ElfButton>
         </div>
         <ElfDialogFooter>
-          <ElfDialogClose as-child><ElfButton>Kopyaladım</ElfButton></ElfDialogClose>
+          <ElfDialogClose as-child><ElfButton>I copied it</ElfButton></ElfDialogClose>
         </ElfDialogFooter>
       </ElfDialogContent>
     </ElfDialog>
@@ -136,14 +136,14 @@ async function revoke() {
     <ElfAlertDialog v-model:open="confirmOpen">
       <ElfAlertDialogContent>
         <ElfAlertDialogHeader>
-          <ElfAlertDialogTitle>Anahtar iptal edilsin mi?</ElfAlertDialogTitle>
+          <ElfAlertDialogTitle>Revoke this key?</ElfAlertDialogTitle>
           <ElfAlertDialogDescription>
-            “{{ revoking?.name }}” anahtarını kullanan CLI'lar hemen bağlantısını kaybeder. Bu geri alınamaz.
+            Any CLI using “{{ revoking?.name }}” loses access immediately. This cannot be undone.
           </ElfAlertDialogDescription>
         </ElfAlertDialogHeader>
         <ElfAlertDialogFooter>
-          <ElfAlertDialogCancel>Vazgeç</ElfAlertDialogCancel>
-          <ElfAlertDialogAction variant="destructive" @click="revoke">İptal et</ElfAlertDialogAction>
+          <ElfAlertDialogCancel>Cancel</ElfAlertDialogCancel>
+          <ElfAlertDialogAction variant="destructive" @click="revoke">Revoke</ElfAlertDialogAction>
         </ElfAlertDialogFooter>
       </ElfAlertDialogContent>
     </ElfAlertDialog>

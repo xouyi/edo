@@ -1,6 +1,6 @@
 export interface ReviewSummary { due: number; nextDueAt: string | null; perSession: number }
 
-/** Due-card count shared by the navigation badge and the Bugün page. */
+/** Due-card count shared by the navigation badge and the Today page. */
 export function useReviewSummary() {
   const summary = useState<ReviewSummary | null>('review-summary', () => null)
   async function refresh() {

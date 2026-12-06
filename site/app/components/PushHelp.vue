@@ -2,7 +2,24 @@
 import { FolderOpen } from '@lucide/vue'
 
 defineProps<{ title: string; description: string }>()
-const commands = 'edo login\nedo init\nedo new ilk-ders\nedo push'
+
+const KEY = 'edo:hint:setup-dismissed'
+const commands = 'edo login\nedo init --agents claude,codex,antigravity'
+
+// The steps can be hidden once you know them. The choice is remembered in this browser only.
+const hidden = ref(false)
+onMounted(() => {
+  try {
+    hidden.value = localStorage.getItem(KEY) === '1'
+  } catch { /* storage unavailable: always show the steps */ }
+})
+function setHidden(v: boolean) {
+  hidden.value = v
+  try {
+    if (v) localStorage.setItem(KEY, '1')
+    else localStorage.removeItem(KEY)
+  } catch { /* ignore */ }
+}
 </script>
 
 <template>
@@ -13,11 +30,24 @@ const commands = 'edo login\nedo init\nedo new ilk-ders\nedo push'
       <ElfEmptyDescription>{{ description }}</ElfEmptyDescription>
     </ElfEmptyHeader>
     <ElfEmptyContent class="w-full text-left">
-      <p class="mb-2 text-sm text-muted-foreground">
-        Önce Ayarlar'dan bir API anahtarı oluştur, sonra proje klasöründe şunları çalıştır:
-      </p>
-      <ElfCodeBlock :code="commands" lang="bash" filename="terminal" class="w-full" />
-      <NuxtLink to="/settings" class="mt-3 inline-block text-sm text-primary underline underline-offset-4">API anahtarı oluştur</NuxtLink>
+      <template v-if="!hidden">
+        <p class="mb-2 text-sm text-muted-foreground">
+          First create an API key in Settings. Then, in your project folder, run:
+        </p>
+        <ElfCodeBlock :code="commands" lang="bash" filename="terminal" class="w-full" />
+        <p class="mt-3 text-sm text-muted-foreground">
+          Ask your agent for a lesson (for example “I didn't understand this, make a lesson”), then run <code>edo push</code>.
+        </p>
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <NuxtLink to="/settings" class="text-primary underline underline-offset-4">Create an API key</NuxtLink>
+          <NuxtLink to="/guide" class="text-primary underline underline-offset-4">Read the guide</NuxtLink>
+          <ElfButton variant="ghost" size="sm" class="ml-auto" @click="setHidden(true)">Hide these steps</ElfButton>
+        </div>
+      </template>
+      <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <NuxtLink to="/guide" class="text-primary underline underline-offset-4">Read the guide</NuxtLink>
+        <ElfButton variant="ghost" size="sm" @click="setHidden(false)">Show setup steps</ElfButton>
+      </div>
     </ElfEmptyContent>
   </ElfEmpty>
 </template>

@@ -10,11 +10,11 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const body = await readJson(event, bodySchema)
-  const { lesson } = await loadLesson(event, user)
+  const { project, lesson } = await loadLesson(event, user)
   const { client, model } = requireClaude()
   enforceAiLimit(event, user.id, 'chat')
 
-  const { version, context } = await currentVersion(user, lesson)
+  const { version, context } = await currentVersion(user, lesson, project.language as string)
   const hist = await user.db
     .from('chat_messages')
     .select('role, content')

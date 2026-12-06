@@ -1,7 +1,7 @@
 # edo site
 
 Nuxt 4 + ElfUI (`@xouyi/elfui`) + Supabase. A private reading site: lessons arrive from the `edo` CLI over an
-HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Single owner, closed system. UI language: Turkish.
+HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Single owner, closed system. UI language: English.
 
 The site is **not** part of the root Bun workspace; it has its own lockfile and uses the format package as
 `"@edo/format": "file:../packages/format"`.

@@ -2,7 +2,7 @@
 import { CalendarClock, PartyPopper } from '@lucide/vue'
 import type { AnswerResult, QuizQuestion } from '~/components/QuizRunner.vue'
 
-useHead({ title: 'Tekrar · edo' })
+useHead({ title: 'Review · edo' })
 
 interface Item { cardId: string; project: { slug: string; title: string }; lesson: { slug: string; title: string }; question: QuizQuestion }
 
@@ -26,26 +26,26 @@ async function more() {
 <template>
   <div class="flex flex-col gap-5">
     <header>
-      <h1 class="text-2xl font-bold">Tekrar</h1>
-      <p class="text-sm text-muted-foreground">Bitirdiğin derslerden zamanı gelen sorular, en eskisi önce.</p>
+      <h1 class="text-2xl font-bold">Review</h1>
+      <p class="text-sm text-muted-foreground">Questions from lessons you finished that are due now, oldest first.</p>
     </header>
 
     <ElfSkeleton v-if="status === 'pending'" class="h-40 w-full" />
     <ElfAlert v-else-if="error" variant="destructive">
-      <ElfAlertTitle>Yüklenemedi</ElfAlertTitle>
-      <ElfAlertDescription>Tekrar soruları getirilirken bir hata oluştu. Sayfayı yenile.</ElfAlertDescription>
+      <ElfAlertTitle>Could not load</ElfAlertTitle>
+      <ElfAlertDescription>Something went wrong while loading your review questions. Refresh the page.</ElfAlertDescription>
     </ElfAlert>
 
     <ElfEmpty v-else-if="!questions.length">
       <ElfEmptyHeader>
         <ElfEmptyMedia variant="icon"><PartyPopper /></ElfEmptyMedia>
-        <ElfEmptyTitle>Şu an tekrar edilecek soru yok</ElfEmptyTitle>
+        <ElfEmptyTitle>Nothing to review right now</ElfEmptyTitle>
         <ElfEmptyDescription>
-          <template v-if="summary?.nextDueAt"><CalendarClock class="mr-1 inline size-4" />Sıradaki soru: {{ formatDateTime(summary.nextDueAt) }}</template>
-          <template v-else>Bir dersi bitirdiğinde sorularının tekrarı ertesi gün buraya gelir.</template>
+          <template v-if="summary?.nextDueAt"><CalendarClock class="mr-1 inline size-4" />Next question: {{ formatDateTime(summary.nextDueAt) }}</template>
+          <template v-else>When you finish a lesson, its questions come back here the next day.</template>
         </ElfEmptyDescription>
       </ElfEmptyHeader>
-      <ElfButton as-child variant="outline"><NuxtLink to="/">Bugün sayfasına dön</NuxtLink></ElfButton>
+      <ElfButton as-child variant="outline"><NuxtLink to="/">Back to Today</NuxtLink></ElfButton>
     </ElfEmpty>
 
     <QuizRunner v-else :questions="questions" :answer-fn="answerFn" @finished="refreshSummary">
@@ -56,8 +56,8 @@ async function more() {
       </template>
       <template #done>
         <div class="flex flex-wrap gap-2">
-          <ElfButton v-if="(summary?.due ?? 0) > 0" @click="more">Sonraki oturum ({{ summary?.due }} soru kaldı)</ElfButton>
-          <ElfButton as-child variant="outline"><NuxtLink to="/">Bugün sayfasına dön</NuxtLink></ElfButton>
+          <ElfButton v-if="(summary?.due ?? 0) > 0" @click="more">Next session ({{ summary?.due }} questions left)</ElfButton>
+          <ElfButton as-child variant="outline"><NuxtLink to="/">Back to Today</NuxtLink></ElfButton>
         </div>
       </template>
     </QuizRunner>

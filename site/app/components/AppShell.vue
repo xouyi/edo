@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookOpen, FolderKanban, LogOut, RotateCcw, Settings } from '@lucide/vue'
+import { BookOpen, CircleHelp, FolderKanban, LogOut, RotateCcw, Settings } from '@lucide/vue'
 import { useSidebar } from '@xouyi/elfui'
 
 const route = useRoute()
@@ -11,10 +11,11 @@ watch(() => route.path, refreshReview)
 const badge = (to: string) => (to === '/review' && summary.value?.due ? summary.value.due : 0)
 
 const nav = [
-  { to: '/', label: 'Bugün', icon: BookOpen, match: (p: string) => p === '/' },
-  { to: '/projects', label: 'Projeler', icon: FolderKanban, match: (p: string) => p.startsWith('/projects') },
-  { to: '/review', label: 'Tekrar', icon: RotateCcw, match: (p: string) => p.startsWith('/review') },
-  { to: '/settings', label: 'Ayarlar', icon: Settings, match: (p: string) => p.startsWith('/settings') },
+  { to: '/', label: 'Today', icon: BookOpen, match: (p: string) => p === '/' },
+  { to: '/projects', label: 'Projects', icon: FolderKanban, match: (p: string) => p.startsWith('/projects') },
+  { to: '/review', label: 'Review', icon: RotateCcw, match: (p: string) => p.startsWith('/review') },
+  { to: '/settings', label: 'Settings', icon: Settings, match: (p: string) => p.startsWith('/settings') },
+  { to: '/guide', label: 'Guide', icon: CircleHelp, match: (p: string) => p.startsWith('/guide') },
 ]
 
 async function signOut() {
@@ -24,7 +25,7 @@ async function signOut() {
 </script>
 
 <template>
-    <ElfSidebar collapsible="icon" label="Ana gezinme" description="edo sayfaları arasında gezin">
+    <ElfSidebar collapsible="icon" label="Main navigation" description="Move between edo pages">
       <ElfSidebarHeader>
         <ElfSidebarMenu>
           <ElfSidebarMenuItem>
@@ -39,7 +40,7 @@ async function signOut() {
       </ElfSidebarHeader>
       <ElfSidebarContent>
         <ElfSidebarGroup>
-          <ElfSidebarGroupLabel>Okuma</ElfSidebarGroupLabel>
+          <ElfSidebarGroupLabel>Learn</ElfSidebarGroupLabel>
           <ElfSidebarGroupContent>
             <ElfSidebarMenu>
               <ElfSidebarMenuItem v-for="item in nav" :key="item.to">
@@ -59,14 +60,14 @@ async function signOut() {
         <ElfSidebarMenu>
           <ElfSidebarMenuItem>
             <div class="flex items-center gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-              <ElfThemeSwitcher variant="toggle" label="Tema" />
-              <span class="text-sm text-muted-foreground group-data-[collapsible=icon]:hidden">Tema</span>
+              <ElfThemeSwitcher variant="toggle" label="Theme" />
+              <span class="text-sm text-muted-foreground group-data-[collapsible=icon]:hidden">Theme</span>
             </div>
           </ElfSidebarMenuItem>
           <ElfSidebarMenuItem>
-            <ElfSidebarMenuButton tooltip="Çıkış yap" @click="signOut">
+            <ElfSidebarMenuButton tooltip="Sign out" @click="signOut">
               <LogOut />
-              <span>Çıkış yap</span>
+              <span>Sign out</span>
             </ElfSidebarMenuButton>
           </ElfSidebarMenuItem>
         </ElfSidebarMenu>
@@ -87,8 +88,8 @@ async function signOut() {
       </main>
 
       <nav
-        aria-label="Alt gezinme"
-        class="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-background/95 backdrop-blur md:hidden"
+        aria-label="Bottom navigation"
+        class="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/95 backdrop-blur md:hidden"
       >
         <NuxtLink
           v-for="item in nav"

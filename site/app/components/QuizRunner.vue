@@ -81,7 +81,7 @@ async function submit(selfGrade?: Grade) {
     res.value = r
     if (!r.selfGrade && r.result) outcomes.value.push(r.result)
   } catch (e) {
-    failed.value = errorMessage(e, 'Cevap gönderilemedi. Tekrar dene.')
+    failed.value = errorMessage(e, 'Could not send your answer. Try again.')
   } finally {
     busy.value = false
   }
@@ -98,9 +98,9 @@ function next() {
 }
 
 const VERDICT = {
-  correct: { variant: 'success', title: 'Doğru' },
-  partial: { variant: 'warning', title: 'Kısmen doğru' },
-  incorrect: { variant: 'destructive', title: 'Yanlış' },
+  correct: { variant: 'success', title: 'Correct' },
+  partial: { variant: 'warning', title: 'Partly correct' },
+  incorrect: { variant: 'destructive', title: 'Incorrect' },
 } as const
 const optionClass = (i: number) => {
   if (!res.value || q.value?.type === 'open') return ''
@@ -115,23 +115,23 @@ const optionClass = (i: number) => {
     <template v-if="!finished && q">
       <div class="flex flex-col gap-1.5">
         <div class="flex justify-between text-sm text-muted-foreground">
-          <span>Soru {{ idx + 1 }} / {{ questions.length }}</span>
+          <span>Question {{ idx + 1 }} of {{ questions.length }}</span>
           <slot name="meta" :q="q" :index="idx" />
         </div>
-        <ElfProgress :model-value="idx + (res && !res.selfGrade ? 1 : 0)" :max="questions.length" size="sm" label="Quiz ilerlemesi" />
+        <ElfProgress :model-value="idx + (res && !res.selfGrade ? 1 : 0)" :max="questions.length" size="sm" label="Quiz progress" />
       </div>
 
       <h2 class="text-lg font-semibold leading-snug">{{ q.prompt }}</h2>
 
-      <ElfRadioGroup v-if="q.type === 'single'" v-model="single" :disabled="!!res || busy" aria-label="Seçenekler" class="gap-2">
+      <ElfRadioGroup v-if="q.type === 'single'" v-model="single" :disabled="!!res || busy" aria-label="Options" class="gap-2">
         <div v-for="(o, i) in q.options" :key="i" class="flex items-start gap-3 rounded-lg border p-3" :class="optionClass(i)">
           <ElfRadioGroupItem :id="`${q.id}-o${i}`" :value="String(i)" class="mt-0.5" />
           <ElfLabel :for="`${q.id}-o${i}`" class="flex-1 cursor-pointer font-normal leading-snug">{{ o }}</ElfLabel>
         </div>
       </ElfRadioGroup>
 
-      <div v-else-if="q.type === 'multi'" class="flex flex-col gap-2" role="group" aria-label="Seçenekler (birden fazla seçilebilir)">
-        <p class="text-sm text-muted-foreground">Doğru olan hepsini seç.</p>
+      <div v-else-if="q.type === 'multi'" class="flex flex-col gap-2" role="group" aria-label="Options (you can pick more than one)">
+        <p class="text-sm text-muted-foreground">Select all that are correct.</p>
         <div v-for="(o, i) in q.options" :key="i" class="flex items-start gap-3 rounded-lg border p-3" :class="optionClass(i)">
           <ElfCheckbox :id="`${q.id}-o${i}`" :model-value="multi.includes(i)" :disabled="!!res || busy" class="mt-0.5" @update:model-value="(v: boolean | 'indeterminate') => toggle(i, v)" />
           <ElfLabel :for="`${q.id}-o${i}`" class="flex-1 cursor-pointer font-normal leading-snug">{{ o }}</ElfLabel>
@@ -139,29 +139,29 @@ const optionClass = (i: number) => {
       </div>
 
       <div v-else class="flex flex-col gap-2">
-        <ElfLabel :for="`${q.id}-text`">Cevabın</ElfLabel>
-        <ElfTextarea :id="`${q.id}-text`" v-model="text" auto-resize :rows="4" :maxlength="2000" :disabled="!!res || busy" placeholder="Kendi cümlelerinle yaz" class="max-h-64" />
+        <ElfLabel :for="`${q.id}-text`">Your answer</ElfLabel>
+        <ElfTextarea :id="`${q.id}-text`" v-model="text" auto-resize :rows="4" :maxlength="2000" :disabled="!!res || busy" placeholder="Write it in your own words" class="max-h-64" />
       </div>
 
       <ElfAlert v-if="failed" variant="destructive"><ElfAlertDescription>{{ failed }}</ElfAlertDescription></ElfAlert>
 
-      <ElfButton v-if="!res" size="lg" :loading="busy" :disabled="input === null" @click="submit()"><Check />Cevapla</ElfButton>
+      <ElfButton v-if="!res" size="lg" :loading="busy" :disabled="input === null" @click="submit()"><Check />Check answer</ElfButton>
 
       <!-- Open question and no AI grade: show the reference and let the learner judge themselves. -->
       <template v-else-if="res.selfGrade">
         <ElfAlert variant="info">
-          <ElfAlertTitle>Kendin değerlendir</ElfAlertTitle>
-          <ElfAlertDescription>Yapay zekâ ile notlandırma şu an kullanılamıyor. Referans cevaba bak ve cevabını kendin değerlendir.</ElfAlertDescription>
+          <ElfAlertTitle>Grade yourself</ElfAlertTitle>
+          <ElfAlertDescription>AI grading is not available right now. Compare your answer with the reference answer and grade yourself.</ElfAlertDescription>
         </ElfAlert>
         <div class="rounded-lg border p-3 text-sm">
-          <p class="mb-1 font-medium">Referans cevap</p>
+          <p class="mb-1 font-medium">Reference answer</p>
           <ClientOnly><ElfMarkdown :source="String(res.answer)" /></ClientOnly>
         </div>
         <p v-if="res.explanation" class="text-sm text-muted-foreground">{{ res.explanation }}</p>
         <div class="grid grid-cols-3 gap-2">
-          <ElfButton variant="secondary" :loading="busy" @click="submit('correct')">Bildim</ElfButton>
-          <ElfButton variant="secondary" :loading="busy" @click="submit('partial')">Kısmen</ElfButton>
-          <ElfButton variant="secondary" :loading="busy" @click="submit('incorrect')">Bilemedim</ElfButton>
+          <ElfButton variant="secondary" :loading="busy" @click="submit('correct')">Got it</ElfButton>
+          <ElfButton variant="secondary" :loading="busy" @click="submit('partial')">Partly</ElfButton>
+          <ElfButton variant="secondary" :loading="busy" @click="submit('incorrect')">Missed it</ElfButton>
         </div>
       </template>
 
@@ -171,26 +171,26 @@ const optionClass = (i: number) => {
           <ElfAlertDescription v-if="res.feedback">{{ res.feedback }}</ElfAlertDescription>
         </ElfAlert>
         <div v-if="q.type === 'open'" class="rounded-lg border p-3 text-sm">
-          <p class="mb-1 font-medium">Referans cevap</p>
+          <p class="mb-1 font-medium">Reference answer</p>
           <ClientOnly><ElfMarkdown :source="String(res.answer)" /></ClientOnly>
         </div>
         <div v-if="res.explanation" class="text-sm">
-          <p class="mb-1 font-medium">Açıklama</p>
+          <p class="mb-1 font-medium">Explanation</p>
           <ClientOnly><ElfMarkdown :source="res.explanation" /></ClientOnly>
         </div>
-        <ElfButton size="lg" @click="next">{{ idx + 1 >= questions.length ? 'Bitir' : 'Sonraki soru' }}<ArrowRight /></ElfButton>
+        <ElfButton size="lg" @click="next">{{ idx + 1 >= questions.length ? 'Finish' : 'Next question' }}<ArrowRight /></ElfButton>
       </template>
     </template>
 
     <template v-else-if="finished">
-      <h2 class="text-lg font-semibold">Bitti</h2>
+      <h2 class="text-lg font-semibold">Done</h2>
       <div class="grid grid-cols-3 gap-2 text-center">
-        <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold text-success-text">{{ stats.correct }}</p><p class="text-xs text-muted-foreground">Doğru</p></ElfCardContent></ElfCard>
-        <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold">{{ stats.partial }}</p><p class="text-xs text-muted-foreground">Kısmen</p></ElfCardContent></ElfCard>
-        <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold text-destructive-text">{{ stats.incorrect }}</p><p class="text-xs text-muted-foreground">Yanlış</p></ElfCardContent></ElfCard>
+        <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold text-success-text">{{ stats.correct }}</p><p class="text-xs text-muted-foreground">Correct</p></ElfCardContent></ElfCard>
+        <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold">{{ stats.partial }}</p><p class="text-xs text-muted-foreground">Partly</p></ElfCardContent></ElfCard>
+        <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold text-destructive-text">{{ stats.incorrect }}</p><p class="text-xs text-muted-foreground">Incorrect</p></ElfCardContent></ElfCard>
       </div>
       <slot name="done" :stats="stats" :restart="reset">
-        <ElfButton variant="outline" @click="reset"><RotateCcw />Baştan başla</ElfButton>
+        <ElfButton variant="outline" @click="reset"><RotateCcw />Start over</ElfButton>
       </slot>
     </template>
   </div>

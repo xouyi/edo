@@ -1,7 +1,7 @@
 {
   "name": "edo",
   "short_name": "edo",
-  "description": "Günlük okuma, quiz ve tekrar.",
+  "description": "Daily reading, quizzes and review.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

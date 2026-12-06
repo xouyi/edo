@@ -101,7 +101,7 @@ export async function recordReview(
         version: p.lessonVersion,
         kind: 'quiz_miss',
         quote: p.question.prompt,
-        comment: 'Bu soru birden fazla tekrarda yanlış yanıtlandı; ders bu konuyu yeterince açıklamıyor olabilir.',
+        comment: 'This question was answered wrong in several reviews; the lesson may not explain the topic well enough.',
       })
       if (fb.error) throw fb.error
     }

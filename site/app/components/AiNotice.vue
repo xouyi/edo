@@ -1,9 +1,9 @@
 <template>
   <ElfAlert variant="info">
-    <ElfAlertTitle>Yapay zekâ özellikleri kapalı</ElfAlertTitle>
+    <ElfAlertTitle>AI features are off</ElfAlertTitle>
     <ElfAlertDescription>
-      Sunucunun ortamında <code>ANTHROPIC_API_KEY</code> ayarlı değil. <code>site/.env</code> dosyasına anahtarını yaz ve sunucuyu yeniden başlat.
-      İstersen <code>EDO_CLAUDE_MODEL</code> ile modeli de seçebilirsin. Quiz, tekrar ve okuma çalışmaya devam eder; açık uçlu sorularda kendi kendini notlarsın.
+      <code>ANTHROPIC_API_KEY</code> is not set on the server. Add your key to <code>site/.env</code> and restart the server.
+      You can also pick the model with <code>EDO_CLAUDE_MODEL</code>. Reading, quizzes and review keep working; you grade open-ended answers yourself.
     </ElfAlertDescription>
   </ElfAlert>
 </template>

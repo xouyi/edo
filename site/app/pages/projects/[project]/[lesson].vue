@@ -24,8 +24,8 @@ const wanted = computed(() => {
 const { data, error, refresh } = await useApiFetch<LessonData>(
   () => `/api/app/lesson/${projectSlug}/${lessonSlug}${wanted.value ? `?version=${wanted.value}` : ''}`,
 )
-if (error.value?.statusCode === 404) throw createError({ statusCode: 404, statusMessage: 'Ders bulunamadı', fatal: true })
-useHead({ title: computed(() => `${data.value?.version.frontmatter.title ?? 'Ders'} · edo`) })
+if (error.value?.statusCode === 404) throw createError({ statusCode: 404, statusMessage: 'Lesson not found', fatal: true })
+useHead({ title: computed(() => `${data.value?.version.frontmatter.title ?? 'Lesson'} · edo`) })
 
 const fm = computed(() => data.value!.version.frontmatter)
 const viewed = computed(() => data.value!.version.number)
@@ -127,9 +127,9 @@ async function finish() {
   try {
     const r = await api<{ status: 'done'; lastVersionRead: number }>(`/api/app/lesson/${projectSlug}/${lessonSlug}/progress`, { method: 'POST', body: { version: viewed.value, status: 'done' } })
     progress.value = { ...progress.value, status: r.status, lastVersionRead: r.lastVersionRead }
-    toast.success('Ders bitti', { description: fm.value.title })
+    toast.success('Lesson done', { description: fm.value.title })
   } catch (e) {
-    toast.error('Kaydedilemedi', { description: errorMessage(e) })
+    toast.error('Could not save', { description: errorMessage(e) })
   } finally {
     finishing.value = false
   }
@@ -151,11 +151,11 @@ async function sendFeedback(payload: { kind: 'note' | 'request' | 'confused'; qu
       body: { version: viewed.value, kind: payload.kind, quote: payload.quote || undefined, comment: payload.comment?.trim() || undefined },
     })
     feedback.value.unshift(row)
-    toast.success('Geri bildirim kaydedildi')
+    toast.success('Feedback saved')
     dialogOpen.value = false
     sel.clear()
   } catch (e) {
-    toast.error('Kaydedilemedi', { description: errorMessage(e) })
+    toast.error('Could not save', { description: errorMessage(e) })
   } finally {
     sending.value = false
   }
@@ -186,7 +186,7 @@ async function openPage(p: { file: string; title: string }) {
     pageDoc.value = `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">${html}`
   } catch (e) {
     pageOpen.value = false
-    toast.error('Sayfa açılamadı', { description: errorMessage(e) })
+    toast.error('Could not open the page', { description: errorMessage(e) })
   } finally {
     pageBusy.value = false
   }
@@ -195,12 +195,12 @@ const pageDoc = ref('')
 const pageBusy = ref(false)
 // Same restrictions the server sends as headers, repeated as a meta tag because the document is delivered as srcdoc.
 const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
-const tab = ref('oku')
+const tab = ref('read')
 const chatQuote = ref('')
 function askAboutSelection() {
   chatQuote.value = sel.quote.value
   sel.clear()
-  tab.value = 'sor'
+  tab.value = 'ask'
   window.scrollTo({ top: 0 })
 }
 </script>
@@ -210,13 +210,13 @@ function askAboutSelection() {
     <ElfProgress
       :model-value="bar"
       size="sm"
-      label="Okuma ilerlemesi"
+      label="Reading progress"
       class="fixed inset-x-0 top-0 z-50 rounded-none"
     />
 
     <ElfBreadcrumb>
       <ElfBreadcrumbList>
-        <ElfBreadcrumbItem><ElfBreadcrumbLink as-child><NuxtLink to="/projects">Projeler</NuxtLink></ElfBreadcrumbLink></ElfBreadcrumbItem>
+        <ElfBreadcrumbItem><ElfBreadcrumbLink as-child><NuxtLink to="/projects">Projects</NuxtLink></ElfBreadcrumbLink></ElfBreadcrumbItem>
         <ElfBreadcrumbSeparator />
         <ElfBreadcrumbItem><ElfBreadcrumbLink as-child><NuxtLink :to="`/projects/${projectSlug}`">{{ data.project.title }}</NuxtLink></ElfBreadcrumbLink></ElfBreadcrumbItem>
       </ElfBreadcrumbList>
@@ -226,7 +226,7 @@ function askAboutSelection() {
       <h1 class="max-w-[28ch] text-balance text-2xl font-bold leading-tight sm:text-3xl">{{ fm.title }}</h1>
       <p class="max-w-[68ch] text-muted-foreground">{{ fm.summary }}</p>
       <div class="flex flex-wrap items-center gap-1.5">
-        <ElfBadge variant="outline"><Clock class="size-3" />{{ fm.minutes }} dk</ElfBadge>
+        <ElfBadge variant="outline"><Clock class="size-3" />{{ fm.minutes }} min</ElfBadge>
         <ElfBadge variant="secondary">{{ LEVEL_LABEL[fm.level] }}</ElfBadge>
         <ElfBadge variant="secondary">{{ KIND_LABEL[fm.kind] }}</ElfBadge>
         <ElfBadge v-for="t in fm.tags" :key="t" variant="outline">{{ t }}</ElfBadge>
@@ -235,43 +235,43 @@ function askAboutSelection() {
         <div class="flex items-center gap-2">
           <History class="size-4 text-muted-foreground" />
           <ElfSelect :model-value="String(viewed)" @update:model-value="pickVersion">
-            <ElfSelectTrigger size="sm" aria-label="Sürüm" class="w-auto min-w-40">
+            <ElfSelectTrigger size="sm" aria-label="Version" class="w-auto min-w-40">
               <ElfSelectValue />
             </ElfSelectTrigger>
             <ElfSelectContent>
               <ElfSelectItem v-for="v in data.versions" :key="v.number" :value="String(v.number)">
-                v{{ v.number }} · {{ formatDate(v.createdAt) }}<template v-if="v.number === latest"> · en son</template>
+                v{{ v.number }} · {{ formatDate(v.createdAt) }}<template v-if="v.number === latest"> · latest</template>
               </ElfSelectItem>
             </ElfSelectContent>
           </ElfSelect>
         </div>
-        <ElfButton variant="outline" size="sm" @click="openGeneral"><MessageSquarePlus />Geri bildirim</ElfButton>
+        <ElfButton variant="outline" size="sm" @click="openGeneral"><MessageSquarePlus />Feedback</ElfButton>
       </div>
     </header>
 
     <ElfAlert v-if="!isLatest">
-      <ElfAlertTitle>Eski sürümü okuyorsun (v{{ viewed }})</ElfAlertTitle>
+      <ElfAlertTitle>You're reading an old version (v{{ viewed }})</ElfAlertTitle>
       <ElfAlertDescription>
-        <p v-if="data.version.changeNote">Bu sürümün notu: {{ data.version.changeNote }}</p>
-        <ElfButton size="sm" class="mt-2" @click="pickVersion(latest)">En son sürüme git (v{{ latest }})</ElfButton>
+        <p v-if="data.version.changeNote">Note for this version: {{ data.version.changeNote }}</p>
+        <ElfButton size="sm" class="mt-2" @click="pickVersion(latest)">Go to the latest version (v{{ latest }})</ElfButton>
       </ElfAlertDescription>
     </ElfAlert>
     <ElfAlert v-else-if="hasUpdate" variant="info">
-      <ElfAlertTitle><RefreshCw class="mr-1 inline size-4" />Güncellendi</ElfAlertTitle>
+      <ElfAlertTitle><RefreshCw class="mr-1 inline size-4" />Updated</ElfAlertTitle>
       <ElfAlertDescription>
-        Bu dersi v{{ progress.lastVersionRead }} olarak bitirmiştin; şimdi v{{ latest }} var.
-        <template v-if="latestNote">Değişiklik: {{ latestNote }}</template>
+        You finished this lesson at v{{ progress.lastVersionRead }}; v{{ latest }} is now available.
+        <template v-if="latestNote">What changed: {{ latestNote }}</template>
       </ElfAlertDescription>
     </ElfAlert>
 
     <ElfTabs v-model="tab">
-      <ElfTabsList aria-label="Ders bölümleri">
-        <ElfTabsTrigger value="oku"><NotebookPen class="size-4" />Oku</ElfTabsTrigger>
+      <ElfTabsList aria-label="Lesson sections">
+        <ElfTabsTrigger value="read"><NotebookPen class="size-4" />Read</ElfTabsTrigger>
         <ElfTabsTrigger value="quiz"><Lightbulb class="size-4" />Quiz</ElfTabsTrigger>
-        <ElfTabsTrigger value="sor"><CircleHelp class="size-4" />Sor</ElfTabsTrigger>
+        <ElfTabsTrigger value="ask"><CircleHelp class="size-4" />Ask</ElfTabsTrigger>
       </ElfTabsList>
 
-      <ElfTabsContent value="oku" class="pt-4">
+      <ElfTabsContent value="read" class="pt-4">
         <div class="mb-4"><LessonRefresher :project="projectSlug" :lesson="lessonSlug" /></div>
         <div class="flex flex-col gap-8 xl:flex-row xl:items-start xl:gap-12">
           <article ref="article" class="reader min-w-0 flex-1">
@@ -283,19 +283,19 @@ function askAboutSelection() {
 
           <aside v-if="fm.videos.length || fm.html.length || fm.sources.length" class="flex w-full min-w-0 flex-col gap-6 xl:sticky xl:top-4 xl:w-96 xl:shrink-0">
             <section v-if="fm.videos.length" class="flex flex-col gap-3" aria-labelledby="vid-h">
-              <h2 id="vid-h" class="text-lg font-semibold">Videolar</h2>
+              <h2 id="vid-h" class="text-lg font-semibold">Videos</h2>
               <YoutubeEmbed v-for="v in fm.videos" :key="v.url" v-bind="v" />
             </section>
 
             <section v-if="fm.html.length" class="flex flex-col gap-2" aria-labelledby="html-h">
-              <h2 id="html-h" class="text-lg font-semibold">Etkileşimli sayfalar</h2>
+              <h2 id="html-h" class="text-lg font-semibold">Interactive pages</h2>
               <ElfButton v-for="h in fm.html" :key="h.file" variant="outline" class="justify-start" @click="openPage(h)">
                 <ExternalLink />{{ h.title }}
               </ElfButton>
             </section>
 
             <section v-if="fm.sources.length" class="flex flex-col gap-2" aria-labelledby="src-h">
-              <h2 id="src-h" class="text-lg font-semibold">Kaynaklar</h2>
+              <h2 id="src-h" class="text-lg font-semibold">Sources</h2>
               <ul class="flex flex-col gap-1.5 text-sm">
                 <li v-for="s in fm.sources" :key="s.url">
                   <a :href="s.url" target="_blank" rel="noopener noreferrer nofollow" class="text-primary underline underline-offset-4">{{ s.title }}</a>
@@ -307,15 +307,15 @@ function askAboutSelection() {
 
         <div class="mt-10 flex flex-col items-start gap-3 border-t pt-6">
           <ElfButton v-if="!finished" size="lg" :loading="finishing" @click="finish">
-            <Check />{{ hasUpdate ? 'Güncellemeyi okudum' : 'Bitirdim' }}
+            <Check />{{ hasUpdate ? 'I read the update' : 'Mark as done' }}
           </ElfButton>
-          <p v-else class="flex items-center gap-2 text-success-text"><Check class="size-5" />Bu dersi bitirdin (v{{ progress.lastVersionRead }}).</p>
+          <p v-else class="flex items-center gap-2 text-success-text"><Check class="size-5" />You finished this lesson (v{{ progress.lastVersionRead }}).</p>
         </div>
 
         <section class="mt-10 flex flex-col gap-3" aria-labelledby="fb-h">
-          <h2 id="fb-h" class="text-lg font-semibold">Açık geri bildirimler</h2>
+          <h2 id="fb-h" class="text-lg font-semibold">Open feedback</h2>
           <p v-if="!feedback.length" class="text-sm text-muted-foreground">
-            Henüz yok. Metni seçip “Anlamadım” de ya da yukarıdan genel bir geri bildirim bırak.
+            None yet. Select text and choose “I didn't get this”, or leave general feedback above.
           </p>
           <ul v-else class="flex max-w-3xl flex-col gap-2">
             <li v-for="f in feedback" :key="f.id">
@@ -338,7 +338,7 @@ function askAboutSelection() {
         <LessonQuiz :project="projectSlug" :lesson="lessonSlug" :latest="isLatest" />
       </ElfTabsContent>
 
-      <ElfTabsContent value="sor" class="pt-4">
+      <ElfTabsContent value="ask" class="pt-4">
         <LessonChat v-model:quote="chatQuote" :project="projectSlug" :lesson="lessonSlug" />
       </ElfTabsContent>
     </ElfTabs>
@@ -348,15 +348,15 @@ function askAboutSelection() {
       <div
         v-if="sel.visible.value"
         role="toolbar"
-        aria-label="Seçili metin için işlemler"
+        aria-label="Actions for the selected text"
         class="pb-safe fixed inset-x-0 bottom-16 z-40 flex justify-center px-3 md:bottom-6"
         @mousedown.prevent
       >
         <div class="flex max-w-full flex-wrap justify-center gap-1.5 rounded-xl border bg-popover p-2 shadow-lg">
-          <ElfButton size="sm" variant="secondary" :disabled="sending" @click="sendFeedback({ kind: 'confused', quote: sel.quote.value })">Anlamadım</ElfButton>
-          <ElfButton size="sm" variant="secondary" @click="openNote">Not ekle</ElfButton>
-          <ElfButton size="sm" variant="secondary" :disabled="sending" @click="sendFeedback({ kind: 'request', quote: sel.quote.value })">Daha fazla açıkla</ElfButton>
-          <ElfButton size="sm" @click="askAboutSelection">Bunu sor</ElfButton>
+          <ElfButton size="sm" variant="secondary" :disabled="sending" @click="sendFeedback({ kind: 'confused', quote: sel.quote.value })">I didn't get this</ElfButton>
+          <ElfButton size="sm" variant="secondary" @click="openNote">Add a note</ElfButton>
+          <ElfButton size="sm" variant="secondary" :disabled="sending" @click="sendFeedback({ kind: 'request', quote: sel.quote.value })">Explain more</ElfButton>
+          <ElfButton size="sm" @click="askAboutSelection">Ask about this</ElfButton>
         </div>
       </div>
     </Transition>
@@ -373,7 +373,7 @@ function askAboutSelection() {
       <ElfSheetContent side="bottom" size="full" class="p-0">
         <ElfSheetHeader class="px-4 pt-4">
           <ElfSheetTitle>{{ page?.title }}</ElfSheetTitle>
-          <ElfSheetDescription>Etkileşimli sayfa, yalıtılmış bir çerçevede çalışır.</ElfSheetDescription>
+          <ElfSheetDescription>This interactive page runs in an isolated frame.</ElfSheetDescription>
         </ElfSheetHeader>
         <!-- No allow-same-origin: the page cannot reach this site's cookies, storage or DOM. -->
         <ElfSkeleton v-if="pageBusy" class="mx-4 h-40" />

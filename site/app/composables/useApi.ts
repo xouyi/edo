@@ -28,18 +28,18 @@ export function useApiFetch<T>(url: string | (() => string), opts: Record<string
   } as never)
 }
 
-export function errorMessage(e: unknown, fallback = 'Bir şeyler ters gitti.'): string {
+export function errorMessage(e: unknown, fallback = 'Something went wrong.'): string {
   const d = e as { data?: { statusMessage?: string; message?: string } }
   return d?.data?.statusMessage || d?.data?.message || fallback
 }
 
-/** Turkish message for a failed AI call, from the `data.code` the server routes attach. */
+/** English message for a failed AI call, from the `data.code` the server routes attach. */
 export function aiErrorMessage(e: unknown): string {
   const code = (e as { data?: { data?: { code?: string; retryAfterSec?: number } } })?.data?.data
   switch (code?.code) {
-    case 'ai_not_configured': return 'Yapay zekâ kapalı: sunucuda ANTHROPIC_API_KEY ayarlı değil.'
-    case 'rate_limited': return `Çok fazla istek gönderdin. ${code.retryAfterSec ? `${code.retryAfterSec} sn sonra` : 'Biraz sonra'} tekrar dene.`
-    case 'ai_refused': return 'Model bu isteği yanıtlamayı reddetti.'
-    default: return 'Yapay zekâ şu an yanıt veremiyor. Biraz sonra tekrar dene.'
+    case 'ai_not_configured': return 'AI is off: ANTHROPIC_API_KEY is not set on the server.'
+    case 'rate_limited': return `Too many requests. Try again ${code.retryAfterSec ? `in ${code.retryAfterSec}s` : 'in a moment'}.`
+    case 'ai_refused': return 'The model declined to answer this request.'
+    default: return 'The AI cannot answer right now. Try again in a moment.'
   }
 }

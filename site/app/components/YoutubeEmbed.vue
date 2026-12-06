@@ -26,11 +26,11 @@ const active = ref(false)
         v-else
         type="button"
         class="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-        :aria-label="`Videoyu oynat: ${title}`"
+        :aria-label="`Play video: ${title}`"
         @click="active = true"
       >
         <span class="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground"><Play class="size-6" /></span>
-        <span class="text-sm">Oynatmak için dokun</span>
+        <span class="text-sm">Tap to play</span>
       </button>
     </div>
     <figcaption class="flex flex-col gap-1 p-4">

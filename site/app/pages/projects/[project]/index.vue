@@ -7,8 +7,8 @@ interface L {
   version: number; status: 'unread' | 'reading' | 'done'; scroll: number; updated: boolean; openFeedback: number
 }
 const { data, error, status } = await useApiFetch<{ project: { slug: string; title: string; description: string }; lessons: L[] }>(`/api/app/projects/${slug}`)
-if (error.value?.statusCode === 404) throw createError({ statusCode: 404, statusMessage: 'Proje bulunamadı', fatal: true })
-useHead({ title: computed(() => `${data.value?.project.title ?? 'Proje'} · edo`) })
+if (error.value?.statusCode === 404) throw createError({ statusCode: 404, statusMessage: 'Project not found', fatal: true })
+useHead({ title: computed(() => `${data.value?.project.title ?? 'Project'} · edo`) })
 
 const done = computed(() => data.value?.lessons.filter((l) => l.status === 'done').length ?? 0)
 </script>
@@ -17,7 +17,7 @@ const done = computed(() => data.value?.lessons.filter((l) => l.status === 'done
   <div class="flex flex-col gap-6">
     <ElfBreadcrumb>
       <ElfBreadcrumbList>
-        <ElfBreadcrumbItem><ElfBreadcrumbLink as-child><NuxtLink to="/projects">Projeler</NuxtLink></ElfBreadcrumbLink></ElfBreadcrumbItem>
+        <ElfBreadcrumbItem><ElfBreadcrumbLink as-child><NuxtLink to="/projects">Projects</NuxtLink></ElfBreadcrumbLink></ElfBreadcrumbItem>
         <ElfBreadcrumbSeparator />
         <ElfBreadcrumbItem><ElfBreadcrumbPage>{{ data?.project.title }}</ElfBreadcrumbPage></ElfBreadcrumbItem>
       </ElfBreadcrumbList>
@@ -28,10 +28,10 @@ const done = computed(() => data.value?.lessons.filter((l) => l.status === 'done
       <header class="flex flex-col gap-2">
         <h1 class="text-2xl font-bold">{{ data.project.title }}</h1>
         <p v-if="data.project.description" class="max-w-prose text-muted-foreground">{{ data.project.description }}</p>
-        <ElfProgress :model-value="done" :max="Math.max(data.lessons.length, 1)" label="Proje ilerlemesi" class="max-w-md" />
-        <p class="text-sm text-muted-foreground">{{ done }} / {{ data.lessons.length }} ders bitti</p>
+        <ElfProgress :model-value="done" :max="Math.max(data.lessons.length, 1)" label="Project progress" class="max-w-md" />
+        <p class="text-sm text-muted-foreground">{{ done }} of {{ data.lessons.length }} lessons done</p>
       </header>
-      <PushHelp v-if="!data.lessons.length" title="Bu projede ders yok" description="Dersleri yazıp edo push ile yükle." />
+      <PushHelp v-if="!data.lessons.length" title="No lessons in this project yet" description="Ask your agent for a lesson, then upload it with edo push." />
       <div v-else class="grid gap-3 lg:grid-cols-2">
         <LessonRow
           v-for="l in data.lessons"

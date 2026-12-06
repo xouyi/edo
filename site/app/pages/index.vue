@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RotateCcw } from '@lucide/vue'
 
-useHead({ title: 'Bugün · edo' })
+useHead({ title: 'Today · edo' })
 
 interface Item {
   project: { slug: string; title: string }
@@ -34,7 +34,7 @@ const queue = computed(() => {
   })
 })
 const planned = computed(() => Math.min(queue.value.at(-1)?.total ?? reviewMinutes.value, data.value?.goalMinutes ?? 60))
-const today = new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })
+const today = new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })
 const href = (i: Item) => `/projects/${i.project.slug}/${i.lesson.slug}`
 </script>
 
@@ -43,28 +43,28 @@ const href = (i: Item) => `/projects/${i.project.slug}/${i.lesson.slug}`
     <header class="flex flex-col gap-3">
       <div>
         <p class="text-sm capitalize text-muted-foreground">{{ today }}</p>
-        <h1 class="text-2xl font-bold">Bugün</h1>
+        <h1 class="text-2xl font-bold">Today</h1>
       </div>
       <div v-if="data && (queue.length || reviewDue)" class="flex flex-col gap-1.5">
         <div class="flex justify-between text-sm">
-          <span>Bugünkü plan</span>
-          <span class="text-muted-foreground">{{ planned }} / {{ data.goalMinutes }} dk hedef</span>
+          <span>Today's plan</span>
+          <span class="text-muted-foreground">{{ planned }} of {{ data.goalMinutes }} min goal</span>
         </div>
-        <ElfProgress :model-value="planned" :max="data.goalMinutes" label="Günlük okuma hedefi" />
+        <ElfProgress :model-value="planned" :max="data.goalMinutes" label="Daily reading goal" />
       </div>
     </header>
 
     <ElfSkeleton v-if="status === 'pending'" class="h-32 w-full" />
     <ElfAlert v-else-if="error" variant="destructive">
-      <ElfAlertTitle>Yüklenemedi</ElfAlertTitle>
-      <ElfAlertDescription>Dersler getirilirken bir hata oluştu. Sayfayı yenile.</ElfAlertDescription>
+      <ElfAlertTitle>Could not load</ElfAlertTitle>
+      <ElfAlertDescription>Something went wrong while loading your lessons. Refresh the page.</ElfAlertDescription>
     </ElfAlert>
 
     <template v-else-if="data">
       <PushHelp
         v-if="data.totals.lessons === 0"
-        title="Henüz ders yok"
-        description="Bir kodlama ajanı .edo/ klasörüne ders yazdığında, edo push ile buraya yüklenir."
+        title="No lessons yet"
+        description="When your coding agent writes a lesson into .edo/, edo push uploads it here."
       />
 
       <template v-else>
@@ -74,17 +74,17 @@ const href = (i: Item) => `/projects/${i.project.slug}/${i.lesson.slug}`
               <div class="flex min-w-0 items-center gap-3">
                 <RotateCcw class="size-5 shrink-0 text-primary" />
                 <div>
-                  <h2 id="review-h" class="font-semibold">Bugün tekrar: {{ reviewDue }} soru</h2>
-                  <p class="text-sm text-muted-foreground">Yaklaşık {{ reviewMinutes }} dk · günlük hedefe dahil</p>
+                  <h2 id="review-h" class="font-semibold">Review: {{ reviewDue }} questions due</h2>
+                  <p class="text-sm text-muted-foreground">About {{ reviewMinutes }} min · counts toward your daily goal</p>
                 </div>
               </div>
-              <ElfButton as-child><NuxtLink to="/review">Tekrara başla</NuxtLink></ElfButton>
+              <ElfButton as-child><NuxtLink to="/review">Start review</NuxtLink></ElfButton>
             </ElfCardContent>
           </ElfCard>
         </section>
 
         <section v-if="queue.length" aria-labelledby="queue-h" class="flex flex-col gap-3">
-          <h2 id="queue-h" class="text-lg font-semibold">Okuma sırası</h2>
+          <h2 id="queue-h" class="text-lg font-semibold">Reading queue</h2>
           <div class="grid gap-3 lg:grid-cols-2">
             <LessonRow
               v-for="i in queue"
@@ -106,11 +106,11 @@ const href = (i: Item) => `/projects/${i.project.slug}/${i.lesson.slug}`
             />
           </div>
         </section>
-        <p v-else class="text-sm text-muted-foreground">Okunacak ders kalmadı. Yeni dersler için ajanından iste.</p>
+        <p v-else class="text-sm text-muted-foreground">Nothing left to read. Ask your agent for new lessons.</p>
 
         <section v-if="data.updated.length" aria-labelledby="upd-h" class="flex flex-col gap-3">
-          <h2 id="upd-h" class="text-lg font-semibold">Güncellendi</h2>
-          <p class="-mt-2 text-sm text-muted-foreground">Bitirdiğin bu derslerin yeni bir sürümü var.</p>
+          <h2 id="upd-h" class="text-lg font-semibold">Updated</h2>
+          <p class="-mt-2 text-sm text-muted-foreground">These lessons you finished have a new version.</p>
           <div class="grid gap-3 lg:grid-cols-2">
             <LessonRow
               v-for="i in data.updated"

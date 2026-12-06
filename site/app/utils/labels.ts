@@ -1,16 +1,16 @@
-export const STATUS_LABEL = { unread: 'Okunmadı', reading: 'Okunuyor', done: 'Bitti' } as const
-export const LEVEL_LABEL: Record<string, string> = { beginner: 'Başlangıç', intermediate: 'Orta', advanced: 'İleri' }
-export const KIND_LABEL: Record<string, string> = { project: 'Proje', research: 'Araştırma' }
+export const STATUS_LABEL = { unread: 'Unread', reading: 'Reading', done: 'Done' } as const
+export const LEVEL_LABEL: Record<string, string> = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' }
+export const KIND_LABEL: Record<string, string> = { project: 'Project', research: 'Research' }
 export const FEEDBACK_LABEL: Record<string, string> = {
-  confused: 'Anlamadım',
-  note: 'Not',
-  request: 'Daha fazla açıkla',
-  quiz_miss: 'Quiz hatası',
+  confused: "I didn't get this",
+  note: 'Note',
+  request: 'Explain more',
+  quiz_miss: 'Missed in quiz',
 }
 
 export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }

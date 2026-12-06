@@ -1,6 +1,6 @@
-// Fail-closed gate in front of every route. Public: the login page and static build assets.
+// Fail-closed gate in front of every route. Public: the login page, the guide (static text, no data) and static build assets.
 const PUBLIC_PREFIXES = ['/_nuxt/', '/_ipx/', '/icons/']
-const PUBLIC_EXACT = new Set(['/login', '/manifest.webmanifest', '/favicon.ico', '/robots.txt'])
+const PUBLIC_EXACT = new Set(['/login', '/guide', '/manifest.webmanifest', '/favicon.ico', '/robots.txt'])
 const DEV_PREFIXES = ['/__', '/@', '/node_modules/']
 
 function isPublic(path: string): boolean {

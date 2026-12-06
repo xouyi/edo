@@ -10,7 +10,7 @@ async function load() {
   try {
     summary.value = (await api<{ summary: string }>(`/api/app/lesson/${props.project}/${props.lesson}/summary`, { method: 'POST' })).summary
   } catch (e) {
-    toast.error('Özet alınamadı', { description: aiErrorMessage(e) })
+    toast.error('Could not get the refresher', { description: aiErrorMessage(e) })
   } finally {
     busy.value = false
   }
@@ -19,12 +19,12 @@ async function load() {
 
 <template>
   <div class="flex flex-col gap-3">
-    <ElfButton v-if="!summary" variant="outline" size="sm" class="self-start" :loading="busy" @click="load"><Sparkles />Bu dersi unuttuysam özetle</ElfButton>
+    <ElfButton v-if="!summary" variant="outline" size="sm" class="self-start" :loading="busy" @click="load"><Sparkles />Remind me what this lesson said</ElfButton>
     <ElfCard v-else>
-      <ElfCardHeader><ElfCardTitle class="text-base">Kısa hatırlatma</ElfCardTitle></ElfCardHeader>
+      <ElfCardHeader><ElfCardTitle class="text-base">Quick refresher</ElfCardTitle></ElfCardHeader>
       <ElfCardContent class="text-sm">
         <ClientOnly><ElfMarkdown :source="summary" /></ClientOnly>
-        <ElfButton variant="ghost" size="sm" class="mt-2" @click="summary = ''">Kapat</ElfButton>
+        <ElfButton variant="ghost" size="sm" class="mt-2" @click="summary = ''">Close</ElfButton>
       </ElfCardContent>
     </ElfCard>
   </div>

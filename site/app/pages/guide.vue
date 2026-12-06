@@ -1,0 +1,166 @@
+<script setup lang="ts">
+import { BookOpen, FilePen, MessageSquareWarning, RefreshCw, Upload } from '@lucide/vue'
+
+// Public page: static text only. It must not call any data API.
+definePageMeta({ layout: false })
+useHead({ title: 'Guide · edo' })
+
+const user = useSupabaseUser()
+
+const install = `bun install   # once, in the edo repo
+alias edo="bun /path/to/edo/cli/src/index.ts"`
+const login = 'edo login'
+const init = 'edo init --agents claude,codex,antigravity'
+const push = 'edo validate\nedo push'
+const research = 'mkdir learn-raft && cd learn-raft\nedo init --agents claude'
+const feedback = 'edo pull\n# the agent revises the lessons, then:\nedo push --message "Explained leader election with an example"'
+
+const loop = [
+  { icon: FilePen, title: 'The agent writes a lesson', text: 'Into .edo/lessons/ in your project.' },
+  { icon: Upload, title: 'You push it', text: 'edo push uploads it to this site.' },
+  { icon: BookOpen, title: 'You read it here', text: 'Videos, quiz, review, tutor.' },
+  { icon: MessageSquareWarning, title: 'You mark what is unclear', text: '“I didn\'t get this” on any passage.' },
+  { icon: RefreshCw, title: 'The agent rewrites it', text: 'edo pull, revise, edo push. The lesson shows “Updated”.' },
+]
+</script>
+
+<template>
+  <NuxtLayout :name="user ? 'default' : 'public'">
+    <article class="mx-auto flex w-full max-w-2xl flex-col gap-10 [&_code]:break-words [&_h2]:scroll-mt-16">
+      <header class="flex flex-col gap-2">
+        <h1 class="text-2xl font-bold">How edo works</h1>
+        <p class="text-muted-foreground">A five-minute read. Do the steps in order the first time; after that you only need the daily part.</p>
+      </header>
+
+      <section class="flex flex-col gap-3" aria-labelledby="what-h">
+        <h2 id="what-h" class="text-lg font-semibold">1. What edo is for</h2>
+        <p>
+          When you build with an AI coding agent, things get done that you only half understand. You approve them anyway, and the gap grows.
+          edo closes it. Your agent writes short lessons about your own code, you read them here, and the parts you don't get go back to the agent to be rewritten.
+        </p>
+        <p>You spend about an hour a day on this site: reading, watching the linked videos, answering quizzes and reviewing what you learned.</p>
+      </section>
+
+      <section class="flex flex-col gap-4" aria-labelledby="loop-h">
+        <h2 id="loop-h" class="text-lg font-semibold">2. The loop</h2>
+        <ElfTimeline aria-label="The edo loop">
+          <ElfTimelineItem v-for="(s, i) in loop" :key="s.title">
+            <ElfTimelineMarker><component :is="s.icon" /></ElfTimelineMarker>
+            <ElfTimelineConnector />
+            <ElfTimelineContent>
+              <ElfTimelineTitle>{{ i + 1 }}. {{ s.title }}</ElfTimelineTitle>
+              <p class="text-muted-foreground">{{ s.text }}</p>
+            </ElfTimelineContent>
+          </ElfTimelineItem>
+        </ElfTimeline>
+        <p class="text-sm text-muted-foreground">Then you read the new version, and the loop starts again.</p>
+      </section>
+
+      <section class="flex flex-col gap-3" aria-labelledby="setup-h">
+        <h2 id="setup-h" class="text-lg font-semibold">3. Set up once</h2>
+        <p>Do this on the computer where you code.</p>
+        <ol class="flex list-decimal flex-col gap-3 pl-5">
+          <li>
+            Install the CLI. Until it is published, run it from the repo:
+            <ElfCodeBlock :code="install" lang="bash" filename="terminal" class="mt-2 w-full" />
+          </li>
+          <li>
+            Open <NuxtLink to="/settings" class="text-primary underline underline-offset-4">Settings</NuxtLink> on this site and create an API key. Copy it right away. You can't see it again.
+          </li>
+          <li>
+            Connect the CLI. It asks for this site's address and the key:
+            <ElfCodeBlock :code="login" lang="bash" filename="terminal" class="mt-2 w-full" />
+          </li>
+        </ol>
+      </section>
+
+      <section class="flex flex-col gap-3" aria-labelledby="init-h">
+        <h2 id="init-h" class="text-lg font-semibold">4. Add edo to a project</h2>
+        <p>Go to the project's folder and run this. Pick the agents you use:</p>
+        <ElfCodeBlock :code="init" lang="bash" filename="terminal" class="w-full" />
+        <p>This adds three things:</p>
+        <ul class="flex list-disc flex-col gap-1 pl-5">
+          <li>A <code>.edo/</code> folder. Your lessons will live in <code>.edo/lessons/</code>.</li>
+          <li>The lesson-writing skills, in the folder your agent reads skills from.</li>
+          <li>A short block in <code>CLAUDE.md</code> or <code>AGENTS.md</code> that tells the agent edo is here.</li>
+        </ul>
+        <p class="text-sm text-muted-foreground">It is safe to run again. <code>edo update</code> refreshes the skills after you update the CLI.</p>
+      </section>
+
+      <section class="flex flex-col gap-3" aria-labelledby="lesson-h">
+        <h2 id="lesson-h" class="text-lg font-semibold">5. Get a lesson</h2>
+        <p>Talk to your agent in the project. When you don't understand something it did, say so. These phrases work in English and Turkish:</p>
+        <ul class="flex list-disc flex-col gap-1 pl-5">
+          <li>“I didn't understand this, make a lesson” / “bunu anlamadım, ders hazırla”</li>
+          <li>“Teach me how this works” / “bana bunu anlat”</li>
+        </ul>
+        <p>The agent writes a short lesson with a quiz, checks it, and tells you it is ready. Upload it:</p>
+        <ElfCodeBlock :code="push" lang="bash" filename="terminal" class="w-full" />
+        <p>It shows up on <NuxtLink to="/" class="text-primary underline underline-offset-4">Today</NuxtLink>.</p>
+
+        <h3 class="mt-2 font-semibold">Learn a topic from scratch</h3>
+        <p>
+          Give it its own folder and set up edo there. Then ask: “research Raft and make lessons” / “araştır ve ders hazırla”.
+          The agent reads sources on the web and writes a short series of lessons.
+        </p>
+        <ElfCodeBlock :code="research" lang="bash" filename="terminal" class="w-full" />
+
+        <h3 class="mt-2 font-semibold">The backlog</h3>
+        <p>
+          While you work, the agent quietly notes things worth a lesson in <code>.edo/backlog.md</code>. It doesn't interrupt you.
+          When you have time, say “process the backlog” / “backlog'u işle” and it turns the notes into lessons.
+        </p>
+      </section>
+
+      <section class="flex flex-col gap-3" aria-labelledby="daily-h">
+        <h2 id="daily-h" class="text-lg font-semibold">6. Your daily hour</h2>
+        <p>
+          <strong>Today</strong> is where you start. It lists what to read, in order, with minutes for each and a bar toward your daily goal.
+          Anything due for review is at the top.
+        </p>
+        <ul class="flex list-disc flex-col gap-2 pl-5">
+          <li><strong>Read.</strong> Open a lesson. The site remembers where you stopped.</li>
+          <li><strong>Watch and play.</strong> Videos sit next to the text; tap one to play it. Interactive pages open full screen.</li>
+          <li><strong>Mark as done.</strong> Press it at the bottom when you finish. That starts the review schedule for the lesson's questions.</li>
+          <li><strong>Quiz.</strong> Open the Quiz tab and answer. Open questions are graded for you by the AI if it is set up, otherwise you grade yourself.</li>
+          <li><strong>Review.</strong> The Review page brings questions back: after 1 day, then 3 days, then further apart each time you get one right. A wrong answer sends it back to tomorrow.</li>
+        </ul>
+        <p class="text-sm text-muted-foreground">Questions come back on a schedule because that's what makes them stick. Skipping a day just means more to do the next day.</p>
+      </section>
+
+      <section class="flex flex-col gap-3" aria-labelledby="unclear-h">
+        <h2 id="unclear-h" class="text-lg font-semibold">7. When something is unclear</h2>
+        <p>Select the text you didn't get. A small bar appears with these choices:</p>
+        <ul class="flex list-disc flex-col gap-1 pl-5">
+          <li><strong>I didn't get this</strong>: flags the passage.</li>
+          <li><strong>Add a note</strong>: say what is missing in your own words.</li>
+          <li><strong>Explain more</strong>: asks for more detail on it.</li>
+          <li><strong>Ask about this</strong>: sends the passage to the tutor.</li>
+        </ul>
+        <p>
+          For a quick answer, use the <strong>Ask</strong> tab. The tutor is Claude, and it answers from the lesson. It helps you now, but it doesn't change the lesson.
+        </p>
+        <p>To fix the lesson itself, go back to your agent and say “process the feedback” / “geri bildirimleri işle”. It runs:</p>
+        <ElfCodeBlock :code="feedback" lang="bash" filename="terminal" class="w-full" />
+        <p>
+          The lesson then appears as <strong>Updated</strong> on Today. Read the new version and press “I read the update”. Older versions stay available in the version menu.
+        </p>
+      </section>
+
+      <section class="flex flex-col gap-3" aria-labelledby="know-h">
+        <h2 id="know-h" class="text-lg font-semibold">8. Good to know</h2>
+        <ul class="flex list-disc flex-col gap-2 pl-5">
+          <li>Your lessons live in your project folder, and that folder is the source of truth. This site never edits them. It only adds your progress, notes and answers.</li>
+          <li>The site is private. Only your account can sign in, and there is no sign-up.</li>
+          <li>The CLI refuses to upload a lesson that looks like it contains a secret, such as an API key or a password.</li>
+          <li>The tutor, AI grading and practice questions use your own Claude API credit.</li>
+        </ul>
+        <div class="mt-2">
+          <ElfButton as-child>
+            <NuxtLink :to="user ? '/' : '/login'">{{ user ? 'Go to Today' : 'Sign in' }}</NuxtLink>
+          </ElfButton>
+        </div>
+      </section>
+    </article>
+  </NuxtLayout>
+</template>

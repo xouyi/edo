@@ -20,7 +20,7 @@ async function generate() {
   try {
     practice.value = (await api<{ questions: PracticeQuestion[] }>(`${base.value}/quiz/practice`, { method: 'POST' })).questions
   } catch (e) {
-    toast.error('Soru üretilemedi', { description: aiErrorMessage(e) })
+    toast.error('Could not generate questions', { description: aiErrorMessage(e) })
   } finally {
     generating.value = false
   }
@@ -33,34 +33,34 @@ const practiceFn = (q: QuizQuestion, answer: unknown, selfGrade?: string) =>
   <div class="flex flex-col gap-6">
     <ElfSkeleton v-if="status === 'pending' && !data" class="h-40 w-full" />
     <ElfAlert v-else-if="error" variant="destructive">
-      <ElfAlertTitle>Quiz yüklenemedi</ElfAlertTitle>
-      <ElfAlertDescription><ElfButton size="sm" variant="outline" class="mt-2" @click="refresh()">Tekrar dene</ElfButton></ElfAlertDescription>
+      <ElfAlertTitle>Could not load the quiz</ElfAlertTitle>
+      <ElfAlertDescription><ElfButton size="sm" variant="outline" class="mt-2" @click="refresh()">Try again</ElfButton></ElfAlertDescription>
     </ElfAlert>
 
     <template v-else-if="data">
-      <p v-if="!latest" class="text-sm text-muted-foreground">Quiz her zaman dersin en son sürümünün sorularını kullanır.</p>
+      <p v-if="!latest" class="text-sm text-muted-foreground">The quiz always uses the questions from the latest version of the lesson.</p>
 
       <QuizRunner v-if="data.questions.length" :questions="data.questions" :answer-fn="answerFn" />
       <ElfEmpty v-else>
         <ElfEmptyHeader>
           <ElfEmptyMedia variant="icon"><Lightbulb /></ElfEmptyMedia>
-          <ElfEmptyTitle>Bu derste quiz yok</ElfEmptyTitle>
-          <ElfEmptyDescription>İstersen aşağıdan yapay zekâya alıştırma soruları ürettirebilirsin.</ElfEmptyDescription>
+          <ElfEmptyTitle>This lesson has no quiz</ElfEmptyTitle>
+          <ElfEmptyDescription>You can ask the AI for practice questions below.</ElfEmptyDescription>
         </ElfEmptyHeader>
       </ElfEmpty>
 
       <section class="flex max-w-2xl flex-col gap-3 border-t pt-6" aria-labelledby="practice-h">
-        <h2 id="practice-h" class="text-lg font-semibold">Ek alıştırma</h2>
+        <h2 id="practice-h" class="text-lg font-semibold">Extra practice</h2>
         <AiNotice v-if="!data.ai" />
         <template v-else-if="!practice.length">
-          <p class="text-sm text-muted-foreground">Bu dersten 3 yeni soru. Sadece alıştırma: tekrar programına eklenmez.</p>
-          <ElfButton variant="outline" class="self-start" :loading="generating" @click="generate"><Sparkles />Bana yeni soru sor</ElfButton>
+          <p class="text-sm text-muted-foreground">3 new questions about this lesson. Practice only: they are not added to your review schedule.</p>
+          <ElfButton variant="outline" class="self-start" :loading="generating" @click="generate"><Sparkles />Give me new questions</ElfButton>
         </template>
         <template v-else>
-          <p class="text-sm text-muted-foreground">Alıştırma soruları kaydedilmez; tekrar programını etkilemez.</p>
+          <p class="text-sm text-muted-foreground">Practice questions are not saved and do not affect your review schedule.</p>
           <QuizRunner :questions="practice" :answer-fn="practiceFn">
             <template #done>
-              <ElfButton variant="outline" class="self-start" :loading="generating" @click="generate"><Sparkles />Yeni sorular üret</ElfButton>
+              <ElfButton variant="outline" class="self-start" :loading="generating" @click="generate"><Sparkles />Generate new questions</ElfButton>
             </template>
           </QuizRunner>
         </template>
