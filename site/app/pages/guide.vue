@@ -3,9 +3,59 @@ import { BookOpen, FilePen, MessageSquareWarning, RefreshCw, Upload } from '@luc
 
 // Public page: static text only. It must not call any data API.
 definePageMeta({ layout: false })
-useHead({ title: 'Guide · edo' })
+useHead({
+  title: 'Guide · edo',
+  meta: [
+    { name: 'description', content: 'How edo works: the loop, setting up the CLI, getting your first lesson, and what to do when something is unclear.' },
+    { name: 'robots', content: 'index, follow' },
+  ],
+})
 
 const user = useSupabaseUser()
+
+const sections = [
+  { id: 'what-h', label: 'What edo is for' },
+  { id: 'loop-h', label: 'The loop' },
+  { id: 'setup-h', label: 'Set up once' },
+  { id: 'init-h', label: 'Add edo to a project' },
+  { id: 'lesson-h', label: 'Get a lesson' },
+  { id: 'daily-h', label: 'Your daily hour' },
+  { id: 'unclear-h', label: 'When something is unclear' },
+  { id: 'know-h', label: 'Good to know' },
+]
+const current = ref(sections[0]!.id)
+const sticky = computed(() => !user.value)
+
+function jump(id: unknown) {
+  if (typeof id !== 'string') return
+  current.value = id
+  const el = document.getElementById(id)
+  el?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+  history.replaceState(null, '', `#${id}`)
+}
+
+onMounted(() => {
+  let frame = 0
+  const update = () => {
+    frame = 0
+    const line = window.innerHeight * 0.3
+    let active = sections[0]!.id
+    for (const sec of sections) {
+      const el = document.getElementById(sec.id)
+      if (el && el.getBoundingClientRect().top <= line) active = sec.id
+    }
+    current.value = active
+  }
+  const onScroll = () => {
+    if (!frame) frame = requestAnimationFrame(update)
+  }
+  update()
+  window.addEventListener('scroll', onScroll, { passive: true })
+  onBeforeUnmount(() => {
+    window.removeEventListener('scroll', onScroll)
+    if (frame) cancelAnimationFrame(frame)
+  })
+})
 
 const install = `bun install   # once, in the edo repo
 alias edo="bun /path/to/edo/cli/src/index.ts"`
@@ -26,14 +76,47 @@ const loop = [
 
 <template>
   <NuxtLayout :name="user ? 'default' : 'public'">
-    <article class="mx-auto flex w-full max-w-2xl flex-col gap-10 [&_code]:break-words [&_h2]:scroll-mt-16">
-      <header class="flex flex-col gap-2">
-        <h1 class="text-2xl font-bold">How edo works</h1>
-        <p class="text-muted-foreground">A five-minute read. Do the steps in order the first time; after that you only need the daily part.</p>
+    <div class="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14 xl:grid-cols-[14rem_minmax(0,42rem)] xl:justify-center">
+      <!-- Phones and tablets: a compact jump control. -->
+      <div class="-mx-4 mb-8 border-b px-4 py-2 lg:hidden" :class="sticky ? 'sticky top-14 z-20 bg-background/90 backdrop-blur' : ''">
+        <label class="flex items-center gap-3 text-sm text-muted-foreground">
+          <span class="shrink-0">Jump to</span>
+          <select
+            :value="current"
+            class="h-11 min-w-0 flex-1 rounded-md border bg-card px-3 text-base text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            @change="jump(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="(sec, i) in sections" :key="sec.id" :value="sec.id">{{ i + 1 }}. {{ sec.label }}</option>
+          </select>
+        </label>
+      </div>
+
+      <!-- Wide screens: a table of contents that stays in view. -->
+      <aside class="hidden lg:block">
+        <nav class="sticky flex flex-col gap-1" :class="sticky ? 'top-24' : 'top-6'" aria-label="On this page">
+          <p class="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">On this page</p>
+          <a
+            v-for="(sec, i) in sections"
+            :key="sec.id"
+            :href="`#${sec.id}`"
+            class="flex min-h-9 items-center gap-2 rounded-md border-l-2 px-3 text-sm transition-colors hover:text-foreground"
+            :class="current === sec.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground'"
+            :aria-current="current === sec.id ? 'location' : undefined"
+            @click.prevent="jump(sec.id)"
+          >
+            <span class="w-4 text-xs tabular-nums opacity-70">{{ i + 1 }}</span>{{ sec.label }}
+          </a>
+        </nav>
+      </aside>
+
+    <article class="lp-guide flex w-full min-w-0 flex-col gap-14 [&_code]:break-words [&_h2]:scroll-mt-36 lg:[&_h2]:scroll-mt-24">
+      <header class="flex flex-col gap-3">
+        <h1 class="text-3xl font-semibold tracking-tight md:text-4xl">How edo works</h1>
+        <p class="text-lg leading-relaxed text-muted-foreground">A five-minute read. Do the steps in order the first time; after that you only need the daily part.</p>
       </header>
 
-      <section class="flex flex-col gap-3" aria-labelledby="what-h">
-        <h2 id="what-h" class="text-lg font-semibold">1. What edo is for</h2>
+      <section class="flex flex-col gap-4" aria-labelledby="what-h">
+        <h2 id="what-h" class="text-2xl font-semibold tracking-tight">1. What edo is for</h2>
         <p>
           When you build with an AI coding agent, things get done that you only half understand. You approve them anyway, and the gap grows.
           edo closes it. Your agent writes short lessons about your own code, you read them here, and the parts you don't get go back to the agent to be rewritten.
@@ -42,8 +125,8 @@ const loop = [
       </section>
 
       <section class="flex flex-col gap-4" aria-labelledby="loop-h">
-        <h2 id="loop-h" class="text-lg font-semibold">2. The loop</h2>
-        <ElfTimeline aria-label="The edo loop">
+        <h2 id="loop-h" class="text-2xl font-semibold tracking-tight">2. The loop</h2>
+        <ElfTimeline aria-label="The edo loop" class="lp-timeline">
           <ElfTimelineItem v-for="(s, i) in loop" :key="s.title">
             <ElfTimelineMarker><component :is="s.icon" /></ElfTimelineMarker>
             <ElfTimelineConnector />
@@ -56,30 +139,30 @@ const loop = [
         <p class="text-sm text-muted-foreground">Then you read the new version, and the loop starts again.</p>
       </section>
 
-      <section class="flex flex-col gap-3" aria-labelledby="setup-h">
-        <h2 id="setup-h" class="text-lg font-semibold">3. Set up once</h2>
+      <section class="flex flex-col gap-4" aria-labelledby="setup-h">
+        <h2 id="setup-h" class="text-2xl font-semibold tracking-tight">3. Set up once</h2>
         <p>Do this on the computer where you code.</p>
-        <ol class="flex list-decimal flex-col gap-3 pl-5">
+        <ol class="lp-steps">
           <li>
             Install the CLI. Until it is published, run it from the repo:
-            <ElfCodeBlock :code="install" lang="bash" filename="terminal" class="mt-2 w-full" />
+            <ElfCodeBlock :code="install" lang="bash" filename="terminal" header wrap class="mt-3 w-full" />
           </li>
           <li>
             Open <NuxtLink to="/settings" class="text-primary underline underline-offset-4">Settings</NuxtLink> on this site and create an API key. Copy it right away. You can't see it again.
           </li>
           <li>
             Connect the CLI. It asks for this site's address and the key:
-            <ElfCodeBlock :code="login" lang="bash" filename="terminal" class="mt-2 w-full" />
+            <ElfCodeBlock :code="login" lang="bash" filename="terminal" header wrap class="mt-3 w-full" />
           </li>
         </ol>
       </section>
 
-      <section class="flex flex-col gap-3" aria-labelledby="init-h">
-        <h2 id="init-h" class="text-lg font-semibold">4. Add edo to a project</h2>
+      <section class="flex flex-col gap-4" aria-labelledby="init-h">
+        <h2 id="init-h" class="text-2xl font-semibold tracking-tight">4. Add edo to a project</h2>
         <p>Go to the project's folder and run this. Pick the agents you use:</p>
-        <ElfCodeBlock :code="init" lang="bash" filename="terminal" class="w-full" />
+        <ElfCodeBlock :code="init" lang="bash" filename="terminal" header wrap class="w-full" />
         <p>This adds three things:</p>
-        <ul class="flex list-disc flex-col gap-1 pl-5">
+        <ul class="lp-list">
           <li>A <code>.edo/</code> folder. Your lessons will live in <code>.edo/lessons/</code>.</li>
           <li>The lesson-writing skills, in the folder your agent reads skills from.</li>
           <li>A short block in <code>CLAUDE.md</code> or <code>AGENTS.md</code> that tells the agent edo is here.</li>
@@ -87,38 +170,38 @@ const loop = [
         <p class="text-sm text-muted-foreground">It is safe to run again. <code>edo update</code> refreshes the skills after you update the CLI.</p>
       </section>
 
-      <section class="flex flex-col gap-3" aria-labelledby="lesson-h">
-        <h2 id="lesson-h" class="text-lg font-semibold">5. Get a lesson</h2>
+      <section class="flex flex-col gap-4" aria-labelledby="lesson-h">
+        <h2 id="lesson-h" class="text-2xl font-semibold tracking-tight">5. Get a lesson</h2>
         <p>Talk to your agent in the project. When you don't understand something it did, say so. These phrases work in English and Turkish:</p>
-        <ul class="flex list-disc flex-col gap-1 pl-5">
+        <ul class="lp-list">
           <li>“I didn't understand this, make a lesson” / “bunu anlamadım, ders hazırla”</li>
           <li>“Teach me how this works” / “bana bunu anlat”</li>
         </ul>
         <p>The agent writes a short lesson with a quiz, checks it, and tells you it is ready. Upload it:</p>
-        <ElfCodeBlock :code="push" lang="bash" filename="terminal" class="w-full" />
+        <ElfCodeBlock :code="push" lang="bash" filename="terminal" header wrap class="w-full" />
         <p>It shows up on <NuxtLink to="/" class="text-primary underline underline-offset-4">Today</NuxtLink>.</p>
 
-        <h3 class="mt-2 font-semibold">Learn a topic from scratch</h3>
+        <h3 class="mt-4 text-lg font-semibold">Learn a topic from scratch</h3>
         <p>
           Give it its own folder and set up edo there. Then ask: “research Raft and make lessons” / “araştır ve ders hazırla”.
           The agent reads sources on the web and writes a short series of lessons.
         </p>
-        <ElfCodeBlock :code="research" lang="bash" filename="terminal" class="w-full" />
+        <ElfCodeBlock :code="research" lang="bash" filename="terminal" header wrap class="w-full" />
 
-        <h3 class="mt-2 font-semibold">The backlog</h3>
+        <h3 class="mt-4 text-lg font-semibold">The backlog</h3>
         <p>
           While you work, the agent quietly notes things worth a lesson in <code>.edo/backlog.md</code>. It doesn't interrupt you.
           When you have time, say “process the backlog” / “backlog'u işle” and it turns the notes into lessons.
         </p>
       </section>
 
-      <section class="flex flex-col gap-3" aria-labelledby="daily-h">
-        <h2 id="daily-h" class="text-lg font-semibold">6. Your daily hour</h2>
+      <section class="flex flex-col gap-4" aria-labelledby="daily-h">
+        <h2 id="daily-h" class="text-2xl font-semibold tracking-tight">6. Your daily hour</h2>
         <p>
           <strong>Today</strong> is where you start. It lists what to read, in order, with minutes for each and a bar toward your daily goal.
           Anything due for review is at the top.
         </p>
-        <ul class="flex list-disc flex-col gap-2 pl-5">
+        <ul class="lp-list">
           <li><strong>Read.</strong> Open a lesson. The site remembers where you stopped.</li>
           <li><strong>Watch and play.</strong> Videos sit next to the text; tap one to play it. Interactive pages open full screen.</li>
           <li><strong>Mark as done.</strong> Press it at the bottom when you finish. That starts the review schedule for the lesson's questions.</li>
@@ -128,10 +211,10 @@ const loop = [
         <p class="text-sm text-muted-foreground">Questions come back on a schedule because that's what makes them stick. Skipping a day just means more to do the next day.</p>
       </section>
 
-      <section class="flex flex-col gap-3" aria-labelledby="unclear-h">
-        <h2 id="unclear-h" class="text-lg font-semibold">7. When something is unclear</h2>
+      <section class="flex flex-col gap-4" aria-labelledby="unclear-h">
+        <h2 id="unclear-h" class="text-2xl font-semibold tracking-tight">7. When something is unclear</h2>
         <p>Select the text you didn't get. A small bar appears with these choices:</p>
-        <ul class="flex list-disc flex-col gap-1 pl-5">
+        <ul class="lp-list">
           <li><strong>I didn't get this</strong>: flags the passage.</li>
           <li><strong>Add a note</strong>: say what is missing in your own words.</li>
           <li><strong>Explain more</strong>: asks for more detail on it.</li>
@@ -141,15 +224,15 @@ const loop = [
           For a quick answer, use the <strong>Ask</strong> tab. The tutor is Claude, and it answers from the lesson. It helps you now, but it doesn't change the lesson.
         </p>
         <p>To fix the lesson itself, go back to your agent and say “process the feedback” / “geri bildirimleri işle”. It runs:</p>
-        <ElfCodeBlock :code="feedback" lang="bash" filename="terminal" class="w-full" />
+        <ElfCodeBlock :code="feedback" lang="bash" filename="terminal" header wrap class="w-full" />
         <p>
           The lesson then appears as <strong>Updated</strong> on Today. Read the new version and press “I read the update”. Older versions stay available in the version menu.
         </p>
       </section>
 
-      <section class="flex flex-col gap-3" aria-labelledby="know-h">
-        <h2 id="know-h" class="text-lg font-semibold">8. Good to know</h2>
-        <ul class="flex list-disc flex-col gap-2 pl-5">
+      <section class="flex flex-col gap-4" aria-labelledby="know-h">
+        <h2 id="know-h" class="text-2xl font-semibold tracking-tight">8. Good to know</h2>
+        <ul class="lp-list">
           <li>Your lessons live in your project folder, and that folder is the source of truth. This site never edits them. It only adds your progress, notes and answers.</li>
           <li>The site is private. Only your account can sign in, and there is no sign-up.</li>
           <li>The CLI refuses to upload a lesson that looks like it contains a secret, such as an API key or a password.</li>
@@ -162,5 +245,6 @@ const loop = [
         </div>
       </section>
     </article>
+    </div>
   </NuxtLayout>
 </template>

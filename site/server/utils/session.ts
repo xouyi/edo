@@ -29,6 +29,11 @@ async function userState(event: H3Event, id: string, email: string): Promise<Ses
 export async function resolveSession(event: H3Event): Promise<SessionState> {
   const cached = event.context.edoSession as SessionState | undefined
   if (cached) return cached
+  // Design without Supabase (dev only, see dev/fixture). `import.meta.dev` is a build-time constant: this branch is removed from production builds.
+  if (import.meta.dev && process.env.EDO_FIXTURE === '1') {
+    const { installFixture } = await import('../../dev/fixture')
+    return (event.context.edoSession = installFixture().session() as unknown as SessionState)
+  }
   let state: SessionState = { denied: 'anonymous' }
   try {
     const claims = await serverSupabaseUser(event)

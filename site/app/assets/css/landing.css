@@ -1,0 +1,140 @@
+/* Public pages (/welcome, /login, /guide). Everything here is drawn from the theme tokens, so every theme works. */
+
+.lp-glow {
+  position: absolute;
+  inset: -4rem -50vw auto -50vw;
+  height: 40rem;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 50% 0%, color-mix(in oklab, var(--elf-primary) 16%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 85% 30%, color-mix(in oklab, var(--elf-primary) 8%, transparent), transparent 70%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
+/* A soft framed surface for vignettes. */
+.lp-frame {
+  min-width: 0;
+  position: relative;
+  border: 1px solid var(--elf-border);
+  border-radius: calc(var(--elf-radius) + 6px);
+  background:
+    linear-gradient(160deg, color-mix(in oklab, var(--elf-primary) 6%, var(--elf-card)), var(--elf-card) 60%);
+  box-shadow: 0 1px 0 0 color-mix(in oklab, var(--elf-foreground) 6%, transparent) inset, 0 18px 40px -28px rgb(0 0 0 / 0.45);
+}
+
+/* The phone around the lesson preview. */
+.lp-phone {
+  width: min(100%, 19.5rem);
+  border: 1px solid var(--elf-border);
+  border-radius: 2.5rem;
+  padding: 0.5rem;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--elf-foreground) 14%, var(--elf-card)), var(--elf-card));
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--elf-foreground) 6%, transparent),
+    0 40px 80px -30px color-mix(in oklab, var(--elf-primary) 35%, rgb(0 0 0 / 0.6)),
+    0 18px 36px -18px rgb(0 0 0 / 0.5);
+}
+.lp-screen {
+  position: relative;
+  height: 33.5rem;
+  overflow: hidden;
+  border-radius: 2rem;
+  background: var(--elf-background);
+  border: 1px solid var(--elf-border);
+}
+.lp-screen-fade {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 2.5rem 1rem 1rem;
+  background: linear-gradient(to top, var(--elf-background) 62%, transparent);
+}
+
+/* Reveal on scroll: only armed by script for elements below the fold, so the server-rendered page is fully visible. */
+.lp-reveal[data-armed='true'] {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.lp-reveal[data-armed='true'][data-in='true'] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--lp-delay, 0ms);
+}
+
+/* The loop: one step lights up after the other. */
+@keyframes lp-step {
+  0%, 18% { box-shadow: 0 0 0 0 transparent; border-color: var(--elf-primary); }
+  4% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--elf-primary) 28%, transparent); }
+  22%, 100% { box-shadow: 0 0 0 0 transparent; border-color: var(--elf-border); }
+}
+.lp-step-node {
+  animation: lp-step 10s linear infinite;
+  animation-delay: calc(var(--i) * 2s);
+}
+@keyframes lp-fade-swap {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.lp-swap { animation: lp-fade-swap 0.4s ease both; }
+
+/* Spaced-repetition track. */
+@keyframes lp-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.lp-track-fill { transform-origin: left; }
+.lp-reveal[data-in='true'] .lp-track-fill { animation: lp-grow 1.2s 0.3s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-reveal[data-armed='true'] { opacity: 1; transform: none; }
+  .lp-step-node, .lp-swap, .lp-track-fill { animation: none !important; }
+  .lp-reveal[data-in='true'] .lp-track-fill { animation: none; }
+}
+
+/* Guide: readable body text, numbered steps, tidy bullets. */
+.lp-guide :where(p, li) { line-height: 1.7; }
+.lp-guide :where(code):not(pre code) {
+  background: var(--elf-muted);
+  border-radius: 0.3em;
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+}
+.lp-guide :where(a):not([class*='bg-']) { text-underline-offset: 3px; }
+.lp-list { display: flex; flex-direction: column; gap: 0.5rem; padding-left: 1.25rem; list-style: disc; }
+.lp-list li::marker { color: var(--elf-muted-foreground); }
+.lp-steps { display: flex; flex-direction: column; counter-reset: lp-step; }
+.lp-steps > li {
+  position: relative;
+  counter-increment: lp-step;
+  padding: 0 0 1.75rem 3rem;
+  min-width: 0;
+}
+.lp-steps > li:last-child { padding-bottom: 0; }
+.lp-steps > li::before {
+  content: counter(lp-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--elf-border);
+  border-radius: 9999px;
+  background: var(--elf-card);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lp-steps > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(1rem - 0.5px);
+  top: 2.25rem;
+  bottom: 0.25rem;
+  width: 1px;
+  background: var(--elf-border);
+}

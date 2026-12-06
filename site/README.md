@@ -59,6 +59,38 @@ NITRO_PRESET=vercel bun run build   # Vercel output in .vercel/output (git-ignor
 The site is **not** part of the root Bun workspace: it has its own lockfile, and `@edo/format` is a copy installed from
 `file:../packages/format`: after changing `packages/format`, run `bun install` again here.
 
+## Design without Supabase (fixture mode)
+
+```sh
+EDO_FIXTURE=1 SUPABASE_URL=http://127.0.0.1:1 SUPABASE_KEY=sb_publishable_placeholder bun run dev --port 3100
+```
+
+The server then acts as one signed-in sample user ("sample@edo.test") and every `server/api/app/**` route runs against an
+in-memory data set (`dev/fixture/`): one project, six lessons in varied states (unread, in progress, done, done with a newer
+version, open feedback), quizzes of all three question types, due review cards and review history, an SVG asset, an
+interactive HTML page and videos. The AI features answer with canned, streamed text. A "Fixture data" tab at the top of the
+screen shows the mode is on. Changes (progress, feedback, answers) live in memory until the dev server restarts.
+
+- Active only when **both** `import.meta.dev` is true and `EDO_FIXTURE=1` is set in the dev server's environment. Every
+  reference sits behind `import.meta.dev`, a build-time constant, so a production build contains none of the fixture code.
+  Proof: `bash dev/verify-prod-build.sh` builds a copy of the site (never inside `site/`) with `EDO_FIXTURE=1` set and greps the
+  output for the fixture marker strings; `bun test` (`tests/fixture-guard.test.ts`) keeps the source structure that makes this hold.
+- The seams are `resolveSession` in `server/utils/session.ts` (the signed-in user and its in-memory `db`/`storage`, standing in
+  for the Supabase clients) and `claudeSetup`/`edoSecret` in `server/utils/claude.ts` (the canned AI). Route code is not forked.
+- The CLI API (`/api/v1`) is not available in fixture mode. Nuxt allows one dev server per project folder: to run this next to
+  your normal one, use a second copy of the folder.
+
+## Today page: daily goal and streak
+
+`GET /api/app/today/stats?tz=<IANA zone>` (read-only, derived from `progress` and `quiz_reviews`, no schema change; pure
+functions in `server/utils/today.ts`, tested in `tests/today.test.ts`). "Today" is the learner's calendar day in the zone the
+browser sends. **Minutes today** = estimated reading minutes + review minutes (1 per question answered today):
+a lesson finished today counts its full `minutes`; a lesson still being read and touched today counts `minutes x scroll
+position`. It is an estimate (edo does not log reading sessions): a lesson started yesterday and continued today is credited
+its whole position today. **Streak** = consecutive days with a finished lesson (`progress.finished_at`) or a review; today
+without activity yet does not break it until the day is over. `GET /api/app/outline` lists all lessons for the command palette
+(Ctrl/Cmd+K).
+
 ## Notes
 
 - Every route except `/login` needs a session; `server/middleware/auth.ts` enforces this (and the allow-list) before any

@@ -62,10 +62,7 @@ async function revoke() {
 
 <template>
   <div class="flex max-w-3xl flex-col gap-8">
-    <header>
-      <h1 class="text-2xl font-bold">Settings</h1>
-      <p v-if="me.data.value" class="text-sm text-muted-foreground">Signed in as {{ me.data.value.email }}.</p>
-    </header>
+    <PageHeader title="Settings" :description="me.data.value ? `Signed in as ${me.data.value.email}.` : undefined" />
 
     <section class="flex flex-col gap-4" aria-labelledby="keys-h">
       <div>
@@ -83,7 +80,7 @@ async function revoke() {
               <ElfInput v-model="name" :maxlength="80" autocomplete="off" aria-describedby="key-name-hint" />
             </ElfFieldControl>
           </ElfField>
-          <ElfButton type="submit" :loading="creating" :disabled="!name.trim()">
+          <ElfButton type="submit" size="lg" class="min-h-11" :loading="creating" :disabled="!name.trim()">
             <KeyRound />Create key
           </ElfButton>
         </div>
@@ -91,6 +88,7 @@ async function revoke() {
       </form>
 
       <p v-if="error" role="alert" class="text-destructive-text">Could not load keys.</p>
+      <div v-else-if="!data" class="flex flex-col gap-2" aria-busy="true"><ElfSkeleton class="h-16 w-full" /><ElfSkeleton class="h-16 w-full" /></div>
       <ElfEmpty v-else-if="!data?.keys.length">
         <ElfEmptyHeader>
           <ElfEmptyMedia variant="icon"><KeyRound /></ElfEmptyMedia>
@@ -98,7 +96,7 @@ async function revoke() {
           <ElfEmptyDescription>Create a key above, then run <code>edo login</code> in your terminal.</ElfEmptyDescription>
         </ElfEmptyHeader>
       </ElfEmpty>
-      <ul v-else class="flex flex-col gap-2">
+      <ul v-else class="stagger flex flex-col gap-2">
         <li v-for="k in data.keys" :key="k.id">
           <ElfCard>
             <ElfCardContent class="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -112,7 +110,7 @@ async function revoke() {
                   {{ k.lastUsedAt ? `last used ${formatDateTime(k.lastUsedAt)}` : 'never used' }}
                 </p>
               </div>
-              <ElfButton v-if="!k.revokedAt" variant="outline" size="sm" @click="revoking = k; confirmOpen = true">Revoke</ElfButton>
+              <ElfButton v-if="!k.revokedAt" variant="outline" class="min-h-11" @click="revoking = k; confirmOpen = true">Revoke</ElfButton>
             </ElfCardContent>
           </ElfCard>
         </li>
@@ -127,7 +125,7 @@ async function revoke() {
         </ElfDialogHeader>
         <div class="flex items-center gap-2">
           <code class="min-w-0 flex-1 select-all break-all rounded-md bg-muted p-3 text-sm">{{ newKey }}</code>
-          <ElfButton variant="outline" size="icon" aria-label="Copy key" @click="copy">
+          <ElfButton variant="outline" size="icon" class="size-11" aria-label="Copy key" @click="copy">
             <Check v-if="copied" /><Copy v-else />
           </ElfButton>
         </div>

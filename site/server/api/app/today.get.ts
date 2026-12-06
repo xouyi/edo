@@ -1,5 +1,3 @@
-const DAILY_GOAL_MINUTES = 60
-
 export default defineEventHandler(async (event) => {
   const { db } = await requireUser(event)
   setResponseHeader(event, 'Cache-Control', 'no-store')

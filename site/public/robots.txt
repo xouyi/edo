@@ -1,0 +1,5 @@
+# edo is a private, self-hosted site. Only the landing page and the guide may be indexed.
+User-agent: *
+Allow: /welcome
+Allow: /guide
+Disallow: /

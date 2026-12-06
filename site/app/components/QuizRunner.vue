@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Check, RotateCcw } from '@lucide/vue'
+import { ArrowRight, Check, RotateCcw, X } from '@lucide/vue'
 
 export interface QuizQuestion {
   id: string
@@ -18,11 +18,13 @@ export interface AnswerResult {
 type Grade = 'correct' | 'partial' | 'incorrect'
 
 const props = defineProps<{
+  /** Focused one-card flow: full-height card, bigger targets, keyboard shortcuts (the review session). */
+  focus?: boolean
   questions: QuizQuestion[]
   /** Posts the answer to the server and returns the graded result. */
   answerFn: (q: QuizQuestion, answer: number | number[] | string, selfGrade?: Grade) => Promise<AnswerResult>
 }>()
-const emit = defineEmits<{ finished: [stats: Record<Grade, number>] }>()
+const emit = defineEmits<{ finished: [stats: Record<Grade, number>, missed: QuizQuestion[]] }>()
 
 const idx = ref(0)
 const single = ref<string>('')
@@ -31,6 +33,7 @@ const text = ref('')
 const busy = ref(false)
 const res = ref<AnswerResult | null>(null)
 const outcomes = ref<Grade[]>([])
+const missed = ref<QuizQuestion[]>([])
 const finished = ref(false)
 const failed = ref('')
 
@@ -56,6 +59,7 @@ const chosen = computed(() => new Set(Array.isArray(input.value) ? input.value :
 function reset() {
   idx.value = 0
   outcomes.value = []
+  missed.value = []
   finished.value = false
   clearInput()
 }
@@ -79,7 +83,8 @@ async function submit(selfGrade?: Grade) {
   try {
     const r = await props.answerFn(q.value, input.value, selfGrade)
     res.value = r
-    if (!r.selfGrade && r.result) outcomes.value.push(r.result)
+    if (r.result && !r.selfGrade) record(r.result)
+    else if (selfGrade) record(selfGrade)
   } catch (e) {
     failed.value = errorMessage(e, 'Could not send your answer. Try again.')
   } finally {
@@ -87,15 +92,46 @@ async function submit(selfGrade?: Grade) {
   }
 }
 
+function record(g: Grade) {
+  outcomes.value.push(g)
+  if (g !== 'correct' && q.value) missed.value.push(q.value)
+}
+
 function next() {
   if (idx.value + 1 >= props.questions.length) {
     finished.value = true
-    emit('finished', stats.value)
+    emit('finished', stats.value, missed.value)
     return
   }
   idx.value++
   clearInput()
 }
+
+// ---- keyboard (focus mode): 1-9 pick options, Enter checks the answer or moves on --------------------------------
+function onKey(e: KeyboardEvent) {
+  if (!props.focus || finished.value || !q.value || e.altKey) return
+  const t = e.target as HTMLElement | null
+  const typing = !!t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)
+  if (e.key === 'Enter') {
+    if (typing && t!.tagName === 'TEXTAREA' && !(e.ctrlKey || e.metaKey)) return
+    if (t?.tagName === 'BUTTON' || t?.closest('[role="radio"],[role="checkbox"]')) return // Enter on a focused control keeps its own meaning
+    e.preventDefault()
+    if (!res.value) void submit()
+    else if (res.value.selfGrade) return
+    else next()
+    return
+  }
+  if (typing || res.value || busy.value || e.ctrlKey || e.metaKey) return
+  const n = Number(e.key)
+  const cur = q.value
+  if (!Number.isInteger(n) || n < 1 || !cur.options || n > cur.options.length) return
+  e.preventDefault()
+  if (cur.type === 'single') single.value = String(n - 1)
+  else if (cur.type === 'multi') toggle(n - 1, !multi.value.includes(n - 1))
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+const OPTION_LETTERS = '123456789'
 
 const VERDICT = {
   correct: { variant: 'success', title: 'Correct' },
@@ -103,52 +139,69 @@ const VERDICT = {
   incorrect: { variant: 'destructive', title: 'Incorrect' },
 } as const
 const optionClass = (i: number) => {
-  if (!res.value || q.value?.type === 'open') return ''
+  if (!res.value || q.value?.type === 'open') return chosen.value.has(i) ? 'border-primary bg-primary/10' : 'hover:bg-accent/50'
   if (correctSet.value.has(i)) return 'border-success bg-success/10'
   if (chosen.value.has(i)) return 'border-destructive bg-destructive/10'
-  return 'opacity-70'
+  return 'opacity-60'
 }
 </script>
 
 <template>
-  <div class="flex max-w-2xl flex-col gap-4">
+  <div class="flex flex-col gap-4" :class="focus ? 'mx-auto min-h-[calc(100svh-7.5rem-env(safe-area-inset-bottom))] w-full max-w-2xl md:min-h-[calc(100svh-10rem)]' : 'max-w-2xl'">
     <template v-if="!finished && q">
       <div class="flex flex-col gap-1.5">
-        <div class="flex justify-between text-sm text-muted-foreground">
-          <span>Question {{ idx + 1 }} of {{ questions.length }}</span>
-          <slot name="meta" :q="q" :index="idx" />
+        <div class="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+          <span class="shrink-0 tabular-nums">Question {{ idx + 1 }} of {{ questions.length }}</span>
+          <span class="min-w-0 truncate"><slot name="meta" :q="q" :index="idx" /></span>
         </div>
         <ElfProgress :model-value="idx + (res && !res.selfGrade ? 1 : 0)" :max="questions.length" size="sm" label="Quiz progress" />
       </div>
 
-      <h2 class="text-lg font-semibold leading-snug">{{ q.prompt }}</h2>
+      <h2 :key="q.id" class="pop-in text-balance font-semibold leading-snug" :class="focus ? 'text-xl md:text-2xl' : 'text-lg'">{{ q.prompt }}</h2>
 
-      <ElfRadioGroup v-if="q.type === 'single'" v-model="single" :disabled="!!res || busy" aria-label="Options" class="gap-2">
-        <div v-for="(o, i) in q.options" :key="i" class="flex items-start gap-3 rounded-lg border p-3" :class="optionClass(i)">
-          <ElfRadioGroupItem :id="`${q.id}-o${i}`" :value="String(i)" class="mt-0.5" />
-          <ElfLabel :for="`${q.id}-o${i}`" class="flex-1 cursor-pointer font-normal leading-snug">{{ o }}</ElfLabel>
-        </div>
+      <ElfRadioGroup v-if="q.type === 'single'" v-model="single" :disabled="!!res || busy" aria-label="Options" class="gap-2.5">
+        <ElfLabel
+          v-for="(o, i) in q.options"
+          :key="i"
+          :for="`${q.id}-o${i}`"
+          class="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3.5 font-normal leading-snug transition-colors"
+          :class="[optionClass(i), focus && 'md:min-h-16']"
+        >
+          <ElfRadioGroupItem :id="`${q.id}-o${i}`" :value="String(i)" class="shrink-0" />
+          <span class="flex-1">{{ o }}</span>
+          <Check v-if="res && correctSet.has(i)" class="size-5 shrink-0 text-success-text" aria-label="Correct answer" />
+          <X v-else-if="res && chosen.has(i)" class="size-5 shrink-0 text-destructive-text" aria-label="Your answer, wrong" />
+          <kbd v-else-if="focus" class="hidden size-6 shrink-0 items-center justify-center rounded border text-xs text-muted-foreground md:flex" aria-hidden="true">{{ OPTION_LETTERS[i] }}</kbd>
+        </ElfLabel>
       </ElfRadioGroup>
 
-      <div v-else-if="q.type === 'multi'" class="flex flex-col gap-2" role="group" aria-label="Options (you can pick more than one)">
+      <div v-else-if="q.type === 'multi'" class="flex flex-col gap-2.5" role="group" aria-label="Options (you can pick more than one)">
         <p class="text-sm text-muted-foreground">Select all that are correct.</p>
-        <div v-for="(o, i) in q.options" :key="i" class="flex items-start gap-3 rounded-lg border p-3" :class="optionClass(i)">
-          <ElfCheckbox :id="`${q.id}-o${i}`" :model-value="multi.includes(i)" :disabled="!!res || busy" class="mt-0.5" @update:model-value="(v: boolean | 'indeterminate') => toggle(i, v)" />
-          <ElfLabel :for="`${q.id}-o${i}`" class="flex-1 cursor-pointer font-normal leading-snug">{{ o }}</ElfLabel>
-        </div>
+        <ElfLabel
+          v-for="(o, i) in q.options"
+          :key="i"
+          :for="`${q.id}-o${i}`"
+          class="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3.5 font-normal leading-snug transition-colors"
+          :class="[optionClass(i), focus && 'md:min-h-16']"
+        >
+          <ElfCheckbox :id="`${q.id}-o${i}`" :model-value="multi.includes(i)" :disabled="!!res || busy" class="shrink-0" @update:model-value="(v: boolean | 'indeterminate') => toggle(i, v)" />
+          <span class="flex-1">{{ o }}</span>
+          <Check v-if="res && correctSet.has(i)" class="size-5 shrink-0 text-success-text" aria-label="Correct answer" />
+          <X v-else-if="res && chosen.has(i)" class="size-5 shrink-0 text-destructive-text" aria-label="Your answer, wrong" />
+          <kbd v-else-if="focus" class="hidden size-6 shrink-0 items-center justify-center rounded border text-xs text-muted-foreground md:flex" aria-hidden="true">{{ OPTION_LETTERS[i] }}</kbd>
+        </ElfLabel>
       </div>
 
       <div v-else class="flex flex-col gap-2">
         <ElfLabel :for="`${q.id}-text`">Your answer</ElfLabel>
-        <ElfTextarea :id="`${q.id}-text`" v-model="text" auto-resize :rows="4" :maxlength="2000" :disabled="!!res || busy" placeholder="Write it in your own words" class="max-h-64" />
+        <ElfTextarea :id="`${q.id}-text`" v-model="text" auto-resize :rows="focus ? 6 : 4" :maxlength="2000" :disabled="!!res || busy" placeholder="Write it in your own words" class="max-h-72 text-base" />
+        <p v-if="focus && !res" class="hidden text-xs text-muted-foreground md:block"><ElfKbd>Ctrl</ElfKbd> + <ElfKbd>Enter</ElfKbd> to check</p>
       </div>
 
       <ElfAlert v-if="failed" variant="destructive"><ElfAlertDescription>{{ failed }}</ElfAlertDescription></ElfAlert>
 
-      <ElfButton v-if="!res" size="lg" :loading="busy" :disabled="input === null" @click="submit()"><Check />Check answer</ElfButton>
-
       <!-- Open question and no AI grade: show the reference and let the learner judge themselves. -->
-      <template v-else-if="res.selfGrade">
+      <template v-if="res?.selfGrade">
         <ElfAlert variant="info">
           <ElfAlertTitle>Grade yourself</ElfAlertTitle>
           <ElfAlertDescription>AI grading is not available right now. Compare your answer with the reference answer and grade yourself.</ElfAlertDescription>
@@ -159,14 +212,14 @@ const optionClass = (i: number) => {
         </div>
         <p v-if="res.explanation" class="text-sm text-muted-foreground">{{ res.explanation }}</p>
         <div class="grid grid-cols-3 gap-2">
-          <ElfButton variant="secondary" :loading="busy" @click="submit('correct')">Got it</ElfButton>
-          <ElfButton variant="secondary" :loading="busy" @click="submit('partial')">Partly</ElfButton>
-          <ElfButton variant="secondary" :loading="busy" @click="submit('incorrect')">Missed it</ElfButton>
+          <ElfButton variant="secondary" size="lg" class="min-h-12" :loading="busy" @click="submit('correct')">Got it</ElfButton>
+          <ElfButton variant="secondary" size="lg" class="min-h-12" :loading="busy" @click="submit('partial')">Partly</ElfButton>
+          <ElfButton variant="secondary" size="lg" class="min-h-12" :loading="busy" @click="submit('incorrect')">Missed it</ElfButton>
         </div>
       </template>
 
-      <template v-else-if="res.result">
-        <ElfAlert :variant="VERDICT[res.result].variant">
+      <template v-else-if="res?.result">
+        <ElfAlert :variant="VERDICT[res.result].variant" class="pop-in">
           <ElfAlertTitle>{{ VERDICT[res.result].title }}</ElfAlertTitle>
           <ElfAlertDescription v-if="res.feedback">{{ res.feedback }}</ElfAlertDescription>
         </ElfAlert>
@@ -178,19 +231,28 @@ const optionClass = (i: number) => {
           <p class="mb-1 font-medium">Explanation</p>
           <ClientOnly><ElfMarkdown :source="res.explanation" /></ClientOnly>
         </div>
-        <ElfButton size="lg" @click="next">{{ idx + 1 >= questions.length ? 'Finish' : 'Next question' }}<ArrowRight /></ElfButton>
       </template>
+
+      <!-- The main action sits at the bottom, where the thumb is. -->
+      <div v-if="!res || res.result" class="sticky bottom-3 z-10 mt-auto pt-2" :class="focus ? 'pb-[env(safe-area-inset-bottom)]' : ''">
+        <ElfButton v-if="!res" size="lg" class="min-h-12 w-full" :loading="busy" :disabled="input === null" @click="submit()">
+          <Check />Check answer<ElfKbd v-if="focus" class="ml-2 hidden md:inline-flex">Enter</ElfKbd>
+        </ElfButton>
+        <ElfButton v-else size="lg" class="min-h-12 w-full" @click="next">
+          {{ idx + 1 >= questions.length ? 'Finish' : 'Next question' }}<ArrowRight /><ElfKbd v-if="focus" class="ml-2 hidden md:inline-flex">Enter</ElfKbd>
+        </ElfButton>
+      </div>
     </template>
 
     <template v-else-if="finished">
-      <h2 class="text-lg font-semibold">Done</h2>
+      <h2 class="text-lg font-semibold">{{ focus ? 'Session complete' : 'Done' }}</h2>
       <div class="grid grid-cols-3 gap-2 text-center">
         <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold text-success-text">{{ stats.correct }}</p><p class="text-xs text-muted-foreground">Correct</p></ElfCardContent></ElfCard>
         <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold">{{ stats.partial }}</p><p class="text-xs text-muted-foreground">Partly</p></ElfCardContent></ElfCard>
         <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold text-destructive-text">{{ stats.incorrect }}</p><p class="text-xs text-muted-foreground">Incorrect</p></ElfCardContent></ElfCard>
       </div>
-      <slot name="done" :stats="stats" :restart="reset">
-        <ElfButton variant="outline" @click="reset"><RotateCcw />Start over</ElfButton>
+      <slot name="done" :stats="stats" :missed="missed" :restart="reset">
+        <ElfButton variant="outline" size="lg" class="min-h-12" @click="reset"><RotateCcw />Start over</ElfButton>
       </slot>
     </template>
   </div>

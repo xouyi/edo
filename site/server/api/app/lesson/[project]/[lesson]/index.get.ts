@@ -10,12 +10,16 @@ export default defineEventHandler(async (event) => {
   if (typeof wanted !== 'number' && !wanted.success) throw createError({ statusCode: 400, statusMessage: 'invalid version' })
   const version = typeof wanted === 'number' ? wanted : wanted.data
 
-  const [versions, progress, feedback] = await Promise.all([
+  const [versions, progress, feedback, siblings] = await Promise.all([
     user.db.from('lesson_versions').select('id, version, change_note, created_at, content_hash').eq('lesson_id', lesson.id).order('version', { ascending: false }),
     user.db.from('progress').select('status, last_version_read, scroll_position, started_at, finished_at').eq('lesson_id', lesson.id).maybeSingle(),
     user.db.from('feedback').select('id, version, kind, quote, comment, created_at').eq('lesson_id', lesson.id).is('resolved_at', null).order('created_at', { ascending: false }),
+    // Same order as the project page, so "next lesson" is the one listed after this one.
+    user.db.from('lessons').select('id, slug, title, minutes').eq('project_id', project.id).not('current_version_id', 'is', null).order('sort_order', { nullsFirst: false }).order('created_at'),
   ])
-  for (const r of [versions, progress, feedback]) if (r.error) throw r.error
+  for (const r of [versions, progress, feedback, siblings]) if (r.error) throw r.error
+  const at = siblings.data!.findIndex((l) => l.id === lesson.id)
+  const next = at >= 0 ? siblings.data![at + 1] : undefined
 
   const chosen = versions.data!.find((v) => v.version === version)
   if (!chosen) throw createError({ statusCode: 404, statusMessage: 'version not found' })
@@ -26,6 +30,7 @@ export default defineEventHandler(async (event) => {
   return {
     project: { slug: project.slug, title: project.title },
     lesson: { slug: lesson.slug, latestVersion: lesson.version },
+    next: next ? { slug: next.slug as string, title: next.title as string, minutes: next.minutes as number } : null,
     version: {
       number: chosen.version,
       createdAt: chosen.created_at,

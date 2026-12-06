@@ -8,6 +8,8 @@ let cached: { key: string; client: Anthropic } | undefined
 
 /** Key and model come from the server environment only; runtimeConfig here is private (never `public`). */
 export function claudeSetup(): { client: ClaudeClient; model: string } | null {
+  // Dev only (removed from production builds): canned answers for `EDO_FIXTURE=1 bun run dev`.
+  if (import.meta.dev && process.env.EDO_FIXTURE === '1') return (globalThis as unknown as { __edoFixtureApi: { claude(): { client: ClaudeClient; model: string } } }).__edoFixtureApi.claude()
   const cfg = useRuntimeConfig()
   const key = (process.env.ANTHROPIC_API_KEY || cfg.anthropicApiKey || '').trim()
   if (!key) return null
@@ -53,6 +55,7 @@ const PRACTICE_PURPOSE = 'practice'
 
 /** `EDO_SECRET` from the server environment (>= 32 characters). Throws a clear 503 when it is missing. */
 export function edoSecret(): string {
+  if (import.meta.dev && process.env.EDO_FIXTURE === '1') return (globalThis as unknown as { __edoFixtureApi: { secret: string } }).__edoFixtureApi.secret
   const s = (process.env.EDO_SECRET || useRuntimeConfig().edoSecret || '').trim()
   if (s.length < 32) {
     throw createError({

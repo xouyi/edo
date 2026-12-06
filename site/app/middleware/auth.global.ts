@@ -1,10 +1,15 @@
-// Everything except /login and /guide needs a Supabase session. The server enforces the same (and the allow-list)
+// Everything except /welcome, /login and /guide needs a Supabase session. The server enforces the same (and the allow-list)
 // on every request; this only avoids a flash of protected UI and handles client-side navigation.
-// /guide is the user manual: it contains no private data and calls no API.
-const PUBLIC_PATHS = new Set(['/login', '/guide'])
+// /welcome and /guide are public text: they contain no private data and call no API.
+const PUBLIC_PATHS = new Set(['/welcome', '/login', '/guide'])
+// A signed-in visitor has no use for these two.
+const SIGNED_OUT_ONLY = new Set(['/welcome', '/login'])
 
 export default defineNuxtRouteMiddleware((to) => {
-  if (PUBLIC_PATHS.has(to.path.replace(/\/+$/, '') || '/')) return
+  const path = to.path.replace(/\/+$/, '') || '/'
   const user = useSupabaseUser()
-  if (!user.value) return navigateTo('/login')
+  // `/login?denied=1` is where the server sends a signed-in but not allowed account; it signs itself out there.
+  if (user.value && SIGNED_OUT_ONLY.has(path) && to.query.denied !== '1') return navigateTo('/')
+  if (PUBLIC_PATHS.has(path)) return
+  if (!user.value) return navigateTo(path === '/' ? '/welcome' : '/login')
 })
