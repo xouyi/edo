@@ -1,3 +1,6 @@
+import { PGlite } from '@electric-sql/pglite'
+import { readdirSync, readFileSync } from 'node:fs'
+
 // Minimal stand-in for what Supabase provides. NOT a real Supabase project.
 export const SUPABASE_STUB = `
 create role anon nologin;
@@ -16,6 +19,41 @@ create function storage.foldername(name text) returns text[] language sql immuta
 grant usage on schema auth, storage to anon, authenticated, service_role;
 grant select on storage.objects, storage.buckets to authenticated;
 grant all on storage.objects, storage.buckets to service_role;
-grant usage on schema public to anon, authenticated, service_role;
 `
 
+
+/** What `edo site setup` leaves before it runs any migration file. */
+export const CLI_STATE = `
+create schema if not exists edo;
+create table if not exists edo.schema_migrations (name text primary key, applied_at timestamptz not null default now());
+`
+
+export const MIGRATIONS_DIR = new URL('../../../supabase/migrations/', import.meta.url)
+
+export function migrationFiles(): { name: string; sql: string }[] {
+  return readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+    .map((name) => ({ name, sql: readFileSync(new URL(name, MIGRATIONS_DIR), 'utf8') }))
+}
+
+/** Same as the CLI: each file in name order, each in its own transaction, then recorded. `upTo` limits how many run. */
+export async function applyMigrations(db: PGlite, upTo = Infinity) {
+  const done = new Set((await db.query<{ name: string }>('select name from edo.schema_migrations')).rows.map((r) => r.name))
+  for (const f of migrationFiles().slice(0, upTo)) {
+    if (done.has(f.name)) continue
+    await db.transaction(async (tx) => {
+      await tx.exec(f.sql)
+      await tx.query('insert into edo.schema_migrations (name) values ($1)', [f.name])
+    })
+  }
+}
+
+/** Empty Supabase-like database in the state the CLI leaves it, optionally with migrations applied. */
+export async function freshDb(upTo = 0): Promise<PGlite> {
+  const db = new PGlite()
+  await db.exec(SUPABASE_STUB)
+  await db.exec(CLI_STATE)
+  await applyMigrations(db, upTo)
+  return db
+}

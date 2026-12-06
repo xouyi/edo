@@ -45,22 +45,31 @@ export function aiFailure(e: unknown): never {
   throw createError({ statusCode: 502, statusMessage: 'ai unavailable', data: { code: 'ai_failed' } })
 }
 
-// Practice questions are never stored in the database. The server remembers them briefly so the
-// answers do not have to travel to the browser before the learner answers.
-const practice = new Map<string, { userId: string; question: Question; expires: number }>()
+// Practice questions are never stored. The question (with its answer) travels to the browser sealed inside an
+// opaque AES-256-GCM token that only this server can open, bound to the user and an expiry, so the answers stay
+// unreadable until answered and no server memory is needed (serverless instances do not share any).
 const PRACTICE_TTL_MS = 60 * 60_000
+const PRACTICE_PURPOSE = 'practice'
 
-export function rememberPractice(userId: string, question: Question): string {
-  const now = Date.now()
-  if (practice.size > 500) for (const [k, v] of practice) if (v.expires < now) practice.delete(k)
-  const id = crypto.randomUUID()
-  practice.set(id, { userId, question, expires: now + PRACTICE_TTL_MS })
-  return id
+/** `EDO_SECRET` from the server environment (>= 32 characters). Throws a clear 503 when it is missing. */
+export function edoSecret(): string {
+  const s = (process.env.EDO_SECRET || useRuntimeConfig().edoSecret || '').trim()
+  if (s.length < 32) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'EDO_SECRET is not set (at least 32 characters); practice questions need it',
+      data: { code: 'secret_not_configured' },
+    })
+  }
+  return s
 }
 
-export function recallPractice(userId: string, id: string): Question | null {
-  const p = practice.get(id)
-  return p && p.userId === userId && p.expires > Date.now() ? p.question : null
+export function sealPractice(userId: string, question: Question): string {
+  return sealToken(edoSecret(), PRACTICE_PURPOSE, userId, question, PRACTICE_TTL_MS)
+}
+
+export function openPractice(userId: string, token: string): Question | null {
+  return openToken<Question>(edoSecret(), PRACTICE_PURPOSE, userId, token)
 }
 
 /** For answer grading: the Claude setup when configured and under the limit, else null (callers fall back to self-grading). */

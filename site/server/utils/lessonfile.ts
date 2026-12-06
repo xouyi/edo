@@ -20,7 +20,7 @@ export async function sendLessonFile(event: H3Event, kind: 'asset' | 'page') {
 
   const projectSlug = appSlug(event, 'project')
   const objectPath = storagePath(user.id, projectSlug, lesson.slug, file)
-  const { data: blob, error: de } = await user.db.storage.from(ASSET_BUCKET).download(objectPath)
+  const { data: blob, error: de } = await user.storage.from(ASSET_BUCKET).download(objectPath)
   if (de || !blob) throw createError({ statusCode: 404, statusMessage: 'not found' })
 
   setResponseHeaders(event, {

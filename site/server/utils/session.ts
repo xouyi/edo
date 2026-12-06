@@ -5,14 +5,24 @@ import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server'
 export interface SessionUser {
   id: string
   email: string
-  /** Client that carries the user's JWT, so RLS applies. */
-  db: SupabaseClient
+  /** Queries against the `edo` schema with the user's JWT, so RLS applies. */
+  db: ReturnType<SupabaseClient['schema']>
+  /** Storage API of the same user-scoped client (the storage schema is separate from `edo`). */
+  storage: SupabaseClient['storage']
 }
+
+export const DB_SCHEMA = 'edo'
 
 export type SessionState = { user: SessionUser } | { denied: 'anonymous' | 'not-allowed' }
 
 export function currentAllowList(): string[] {
   return parseAllowList(process.env.EDO_ALLOWED_EMAILS ?? useRuntimeConfig().edoAllowedEmails)
+}
+
+async function userState(event: H3Event, id: string, email: string): Promise<SessionState> {
+  // The module's server client ignores `clientOptions.db`, so the schema is chosen here, once, for every query.
+  const client = (await serverSupabaseClient(event)) as SupabaseClient
+  return { user: { id, email, db: client.schema(DB_SCHEMA), storage: client.storage } }
 }
 
 /** Resolves the Supabase session and applies the allow-list. Cached per request. */
@@ -25,7 +35,7 @@ export async function resolveSession(event: H3Event): Promise<SessionState> {
     if (claims?.sub) {
       const email = typeof claims.email === 'string' ? claims.email : ''
       state = isAllowedEmail(email, currentAllowList())
-        ? { user: { id: claims.sub, email, db: (await serverSupabaseClient(event)) as SupabaseClient } }
+        ? await userState(event, claims.sub, email)
         : { denied: 'not-allowed' }
     }
   } catch {

@@ -17,6 +17,7 @@ const commands: Record<string, () => Promise<Command>> = {
   pull: () => import('./commands/pull.ts'),
   feedback: () => import('./commands/feedback.ts'),
   video: () => import('./commands/video.ts'),
+  site: () => import('./commands/site.ts'),
 }
 
 const HELP = `edo: turn what you did not understand into lessons
@@ -33,6 +34,9 @@ Usage: edo <command> [options]
   pull                     write open feedback to .edo/feedback/
   feedback resolve <id>... mark feedback as handled
   video check <url>...     check that YouTube videos exist
+  site setup               apply the database migrations and expose the schema (--dry-run)
+  site user add <email>    create the owner's login (password typed at a hidden prompt)
+  site check               diagnose the Supabase project and site configuration
 
 Every command accepts --json and --help. Exit codes: 0 ok, 1 failure, 2 usage error.`
 

@@ -3,6 +3,11 @@ import { lessonManifestSchema, MAX_LESSON_BYTES, type PushLessonResponse } from 
 // Multipart envelope overhead on top of the file bytes (manifest, boundaries).
 const ENVELOPE_BYTES = 2 * 1024 * 1024
 
+// Vercel Functions reject request bodies over 4.5 MB before our code runs (a platform 413, not an ApiError), unless the
+// project opted into the 20 MiB beta (VERCEL_SUPPORT_LARGE_REQUEST_BODY=1). This check only gives a readable message
+// if a request slips through close to that size.
+const VERCEL_BODY_LIMIT = 4.5 * 1024 * 1024
+
 export default defineApiHandler(async (event, auth): Promise<PushLessonResponse> => {
   const projectSlug = slugParam(event, 'project')
   const lessonSlug = slugParam(event, 'lesson')
@@ -13,6 +18,10 @@ export default defineApiHandler(async (event, auth): Promise<PushLessonResponse>
   const declared = Number(getRequestHeader(event, 'content-length') ?? 0)
   if (declared > MAX_LESSON_BYTES + ENVELOPE_BYTES) {
     throw new HttpProblem(413, 'lesson_too_large', `request exceeds ${MAX_LESSON_BYTES} bytes`)
+  }
+
+  if (process.env.VERCEL && !process.env.VERCEL_SUPPORT_LARGE_REQUEST_BODY && declared > VERCEL_BODY_LIMIT) {
+    throw new HttpProblem(413, 'lesson_too_large', 'this deployment accepts at most 4.5 MB per push (Vercel request body limit); shrink the media or self-host the site')
   }
 
   const project = await ownedProject(auth.userId, projectSlug)

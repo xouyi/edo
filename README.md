@@ -31,11 +31,20 @@ makes the agent pull what you marked as unclear and revise the lesson.
 
 ## Run the site
 
-See [`site/README.md`](site/README.md): create a Supabase project, run the two migrations in
-`supabase/migrations/`, fill in `site/.env`, then `bun install && bun run dev` in `site/`.
+See [`site/README.md`](site/README.md) for the full checklist. In short: create a Supabase
+project, fill in `site/.env`, then
+
+```bash
+edo site setup --env-file site/.env       # creates the edo schema and tables, exposes the schema
+edo site user add you@example.com --env-file site/.env
+edo site check --env-file site/.env
+```
+
+and run it locally (`bun install && bun run dev` in `site/`) or import the repo in Vercel with
+Root Directory `site`.
 
 ## Status
 
 Early development. The CLI, the skills and the lesson format are tested end to end locally. The
-site passes its tests, typecheck and build, but has not yet been run against a real Supabase
-project or the real Claude API.
+site passes its tests, typecheck and a Vercel-preset build, but has not yet been run end to end
+against a real Supabase project, the real Claude API or a real Vercel deployment.

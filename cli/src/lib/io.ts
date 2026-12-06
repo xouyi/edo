@@ -23,7 +23,8 @@ export async function ask(question: string, fallback = ''): Promise<string> {
   }
 }
 
-export function askSecret(question: string): Promise<string> {
+/** Hidden input. Trims by default (API keys); pass `trim: false` for passwords. */
+export function askSecret(question: string, trim = true): Promise<string> {
   return new Promise((resolve) => {
     const stdin = process.stdin
     process.stderr.write(question)
@@ -41,7 +42,7 @@ export function askSecret(question: string): Promise<string> {
       for (const c of chunk) {
         if (c === '\r' || c === '\n' || c === '\u0004') {
           finish()
-          return resolve(buf.trim())
+          return resolve(trim ? buf.trim() : buf)
         }
         if (c === '\u0003') {
           finish()

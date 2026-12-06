@@ -13,5 +13,9 @@
     "@edo/format": "workspace:*",
     "yaml": "^2.6.0",
     "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1"
   }
 }

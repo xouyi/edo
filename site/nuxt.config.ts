@@ -19,6 +19,8 @@ export default defineNuxtConfig({
     serviceKey: '',
     secretKey: '',
     types: false,
+    // Browser and SSR clients query the dedicated `edo` schema (server routes pick it in server/utils/session.ts).
+    clientOptions: { db: { schema: 'edo' } },
     redirect: false,
     cookieOptions: { maxAge: 60 * 60 * 24 * 30, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' },
   },
@@ -33,6 +35,7 @@ export default defineNuxtConfig({
     edoAllowedEmails: '',
     anthropicApiKey: '',
     edoClaudeModel: '',
+    edoSecret: '',
   },
 
   app: {

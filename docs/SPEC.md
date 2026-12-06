@@ -87,6 +87,9 @@ in the project. `EDO_SITE` and `EDO_API_KEY` override it.
 | `edo push [slug...]`          | Validates, then uploads every lesson whose hash differs from the site's. `--message "<note>"` records what changed; `--dry-run` uploads nothing. |
 | `edo pull`                    | Writes open feedback into `.edo/feedback/`.                         |
 | `edo feedback resolve <id>...`| Marks feedback as handled on the site.                              |
+| `edo site setup`               | Site owner only. Applies `supabase/migrations/*.sql` to the Supabase database (schema `edo`, tracked in `edo.schema_migrations`) and exposes the schema to the Data API. Reads `EDO_DATABASE_URL`, never a flag. |
+| `edo site user add <email>`    | Site owner only. Creates a confirmed login through the Auth admin API; the password is typed at a hidden prompt. |
+| `edo site check`               | Site owner only. Read-only diagnosis of the Supabase project and site configuration. |
 | `edo video check <url>...`    | Prints title and channel for each URL, exit 1 if any does not exist. For agents to verify links before writing them into a lesson. |
 
 Every command supports `--json` for machine-readable output, because agents call the CLI.
@@ -172,6 +175,10 @@ The server:
   from the server environment. The key never reaches the browser.
 - Lesson HTML pages and markdown are untrusted input: markdown is sanitised, HTML pages render in
   `<iframe sandbox="allow-scripts">` without `allow-same-origin`.
+
+All tables and functions live in the Postgres schema `edo`, not `public`; every Supabase client
+uses `db: { schema: 'edo' }`. `anon` has no privileges there at all. Migration files run once each,
+in name order, one transaction per file, and are never edited after being applied.
 
 Data model (see `supabase/migrations`): `api_keys`, `projects`, `lessons`, `lesson_versions`
 (frontmatter, body, quiz, files, content hash, version number), `progress`, `feedback`,
