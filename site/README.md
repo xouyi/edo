@@ -30,7 +30,8 @@ cp .env.example .env   # then fill it in
 | `SUPABASE_URL`, `SUPABASE_KEY` | public (browser and server); the anon key is protected by row-level security |
 | `SUPABASE_SERVICE_KEY` | **server only**, read from the process environment at runtime by `server/utils/supabase.ts`; never put it in `runtimeConfig.public` |
 | `EDO_ALLOWED_EMAILS` | comma-separated allow-list; every server route rejects other sessions, and an empty list lets nobody in |
-| `ANTHROPIC_API_KEY`, `EDO_CLAUDE_MODEL` | reserved for the quiz grader / tutor (server routes only) |
+| `ANTHROPIC_API_KEY` | **server only**. Open-answer grading, the lesson tutor, practice questions, refresher. Unset = AI features show a notice, everything else works |
+| `EDO_CLAUDE_MODEL` | model id, default `claude-sonnet-5-5` (`claude-opus-5-5` stronger, `claude-haiku-5-5` cheaper) |
 
 ## Run
 
@@ -56,5 +57,8 @@ edo push
 - `bun test` verifies the migration against PGlite with a small stub of Supabase's `auth`/`storage` schemas and roles. It is
   not a substitute for running the migration on a real project once.
 - Lesson HTML pages are fetched with the session and shown in `<iframe sandbox="allow-scripts" srcdoc>` (no `allow-same-origin`).
-- Extension points for the next features are marked `SLOT` in `app/pages/index.vue` (review queue) and
-  `app/pages/projects/[project]/[lesson].vue` (Quiz and Sor tabs).
+- Run the second migration (`supabase/migrations/20261206010000_review_scheduling.sql`) after the first: quiz cards
+  stay unscheduled (`due_at` null) until their lesson is marked done, then the first review is due the next day.
+- Quiz answers are graded on the server; correct answers reach the browser only after answering. Spaced repetition
+  (`server/utils/srs.ts`) drives `/review`. The tutor keeps the lesson in a cached prompt prefix and is rate limited per user
+  (20 chat messages and 60 other AI calls per 10 minutes, in memory, per instance).

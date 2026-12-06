@@ -196,6 +196,13 @@ const pageBusy = ref(false)
 // Same restrictions the server sends as headers, repeated as a meta tag because the document is delivered as srcdoc.
 const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
 const tab = ref('oku')
+const chatQuote = ref('')
+function askAboutSelection() {
+  chatQuote.value = sel.quote.value
+  sel.clear()
+  tab.value = 'sor'
+  window.scrollTo({ top: 0 })
+}
 </script>
 
 <template>
@@ -260,13 +267,12 @@ const tab = ref('oku')
     <ElfTabs v-model="tab">
       <ElfTabsList aria-label="Ders bölümleri">
         <ElfTabsTrigger value="oku"><NotebookPen class="size-4" />Oku</ElfTabsTrigger>
-        <!-- SLOT quiz-tab: the quiz agent enables this trigger and fills the content below. -->
-        <ElfTabsTrigger value="quiz" data-slot="quiz-tab"><Lightbulb class="size-4" />Quiz</ElfTabsTrigger>
-        <!-- SLOT chat-tab: the tutor agent enables this trigger and fills the content below. -->
-        <ElfTabsTrigger value="sor" data-slot="chat-tab"><CircleHelp class="size-4" />Sor</ElfTabsTrigger>
+        <ElfTabsTrigger value="quiz"><Lightbulb class="size-4" />Quiz</ElfTabsTrigger>
+        <ElfTabsTrigger value="sor"><CircleHelp class="size-4" />Sor</ElfTabsTrigger>
       </ElfTabsList>
 
       <ElfTabsContent value="oku" class="pt-4">
+        <div class="mb-4"><LessonRefresher :project="projectSlug" :lesson="lessonSlug" /></div>
         <div class="flex flex-col gap-8 xl:flex-row xl:items-start xl:gap-12">
           <article ref="article" class="reader min-w-0 flex-1">
             <ClientOnly>
@@ -329,28 +335,11 @@ const tab = ref('oku')
       </ElfTabsContent>
 
       <ElfTabsContent value="quiz" class="pt-4">
-        <!-- SLOT quiz-tab content -->
-        <ElfEmpty>
-          <ElfEmptyHeader>
-            <ElfEmptyMedia variant="icon"><Lightbulb /></ElfEmptyMedia>
-            <ElfEmptyTitle>Quiz yakında</ElfEmptyTitle>
-            <ElfEmptyDescription>
-              <template v-if="data.version.questionCount">Bu derste {{ data.version.questionCount }} soru var; quiz arayüzü henüz eklenmedi.</template>
-              <template v-else>Bu derste quiz yok.</template>
-            </ElfEmptyDescription>
-          </ElfEmptyHeader>
-        </ElfEmpty>
+        <LessonQuiz :project="projectSlug" :lesson="lessonSlug" :latest="isLatest" />
       </ElfTabsContent>
 
       <ElfTabsContent value="sor" class="pt-4">
-        <!-- SLOT chat-tab content -->
-        <ElfEmpty>
-          <ElfEmptyHeader>
-            <ElfEmptyMedia variant="icon"><CircleHelp /></ElfEmptyMedia>
-            <ElfEmptyTitle>Sor yakında</ElfEmptyTitle>
-            <ElfEmptyDescription>Ders hakkında soru sorabileceğin sohbet henüz eklenmedi.</ElfEmptyDescription>
-          </ElfEmptyHeader>
-        </ElfEmpty>
+        <LessonChat v-model:quote="chatQuote" :project="projectSlug" :lesson="lessonSlug" />
       </ElfTabsContent>
     </ElfTabs>
 
@@ -367,6 +356,7 @@ const tab = ref('oku')
           <ElfButton size="sm" variant="secondary" :disabled="sending" @click="sendFeedback({ kind: 'confused', quote: sel.quote.value })">Anlamadım</ElfButton>
           <ElfButton size="sm" variant="secondary" @click="openNote">Not ekle</ElfButton>
           <ElfButton size="sm" variant="secondary" :disabled="sending" @click="sendFeedback({ kind: 'request', quote: sel.quote.value })">Daha fazla açıkla</ElfButton>
+          <ElfButton size="sm" @click="askAboutSelection">Bunu sor</ElfButton>
         </div>
       </div>
     </Transition>

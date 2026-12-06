@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { BookOpen, FolderKanban, LogOut, Settings } from '@lucide/vue'
+import { BookOpen, FolderKanban, LogOut, RotateCcw, Settings } from '@lucide/vue'
 import { useSidebar } from '@xouyi/elfui'
 
 const route = useRoute()
 const supabase = useSupabaseClient()
 const { setOpenMobile } = useSidebar()
+const { summary, refresh: refreshReview } = useReviewSummary()
+onMounted(refreshReview)
+watch(() => route.path, refreshReview)
+const badge = (to: string) => (to === '/review' && summary.value?.due ? summary.value.due : 0)
 
 const nav = [
   { to: '/', label: 'Bugün', icon: BookOpen, match: (p: string) => p === '/' },
   { to: '/projects', label: 'Projeler', icon: FolderKanban, match: (p: string) => p.startsWith('/projects') },
+  { to: '/review', label: 'Tekrar', icon: RotateCcw, match: (p: string) => p.startsWith('/review') },
   { to: '/settings', label: 'Ayarlar', icon: Settings, match: (p: string) => p.startsWith('/settings') },
 ]
 
@@ -44,6 +49,7 @@ async function signOut() {
                     <span>{{ item.label }}</span>
                   </NuxtLink>
                 </ElfSidebarMenuButton>
+                <ElfSidebarMenuBadge v-if="badge(item.to)">{{ badge(item.to) }}</ElfSidebarMenuBadge>
               </ElfSidebarMenuItem>
             </ElfSidebarMenu>
           </ElfSidebarGroupContent>
@@ -82,7 +88,7 @@ async function signOut() {
 
       <nav
         aria-label="Alt gezinme"
-        class="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t bg-background/95 backdrop-blur md:hidden"
+        class="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-background/95 backdrop-blur md:hidden"
       >
         <NuxtLink
           v-for="item in nav"
@@ -92,7 +98,10 @@ async function signOut() {
           class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs"
           :class="item.match(route.path) ? 'text-primary' : 'text-muted-foreground'"
         >
-          <component :is="item.icon" class="size-5" />
+          <span class="relative">
+            <component :is="item.icon" class="size-5" />
+            <ElfBadge v-if="badge(item.to)" class="absolute -right-3 -top-2 h-4 min-w-4 justify-center px-1 text-[10px]">{{ badge(item.to) }}</ElfBadge>
+          </span>
           {{ item.label }}
         </NuxtLink>
       </nav>

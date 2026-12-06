@@ -11,6 +11,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@edo/format": "file:../packages/format",
     "@lucide/vue": "1.79.0",
     "@nuxtjs/supabase": "^2.1.0",

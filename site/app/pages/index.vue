@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Sparkles } from '@lucide/vue'
+import { RotateCcw } from '@lucide/vue'
 
 useHead({ title: 'Bugün · edo' })
 
@@ -20,14 +20,20 @@ interface Today {
 
 const { data, error, status } = await useApiFetch<Today>('/api/app/today')
 
+const { summary: review, refresh: refreshReview } = useReviewSummary()
+onMounted(refreshReview)
+// One minute per question, only for the cards a session will actually show.
+const reviewDue = computed(() => Math.min(review.value?.due ?? 0, review.value?.perSession ?? 20))
+const reviewMinutes = computed(() => reviewDue.value)
+
 const queue = computed(() => {
-  let sum = 0
+  let sum = reviewMinutes.value
   return [...(data.value?.inProgress ?? []), ...(data.value?.unread ?? [])].map((i) => {
     sum += i.lesson.minutes
     return { ...i, total: sum, beyondGoal: sum - i.lesson.minutes >= (data.value?.goalMinutes ?? 60) }
   })
 })
-const planned = computed(() => Math.min(queue.value.at(-1)?.total ?? 0, data.value?.goalMinutes ?? 60))
+const planned = computed(() => Math.min(queue.value.at(-1)?.total ?? reviewMinutes.value, data.value?.goalMinutes ?? 60))
 const today = new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })
 const href = (i: Item) => `/projects/${i.project.slug}/${i.lesson.slug}`
 </script>
@@ -39,9 +45,9 @@ const href = (i: Item) => `/projects/${i.project.slug}/${i.lesson.slug}`
         <p class="text-sm capitalize text-muted-foreground">{{ today }}</p>
         <h1 class="text-2xl font-bold">Bugün</h1>
       </div>
-      <div v-if="data && queue.length" class="flex flex-col gap-1.5">
+      <div v-if="data && (queue.length || reviewDue)" class="flex flex-col gap-1.5">
         <div class="flex justify-between text-sm">
-          <span>Sıradaki okuma</span>
+          <span>Bugünkü plan</span>
           <span class="text-muted-foreground">{{ planned }} / {{ data.goalMinutes }} dk hedef</span>
         </div>
         <ElfProgress :model-value="planned" :max="data.goalMinutes" label="Günlük okuma hedefi" />
@@ -62,12 +68,17 @@ const href = (i: Item) => `/projects/${i.project.slug}/${i.lesson.slug}`
       />
 
       <template v-else>
-        <!-- SLOT review-queue: the spaced-repetition agent renders "bugün tekrar edilecek sorular" here. -->
-        <section id="review-queue" data-slot="review-queue" aria-labelledby="review-h">
-          <ElfCard class="border-dashed">
-            <ElfCardContent class="flex items-center gap-3 py-4 text-sm text-muted-foreground">
-              <Sparkles class="size-4 shrink-0" />
-              <span id="review-h">Bugün tekrar edilecek sorular burada görünecek.</span>
+        <section v-if="reviewDue" id="review-queue" aria-labelledby="review-h">
+          <ElfCard>
+            <ElfCardContent class="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div class="flex min-w-0 items-center gap-3">
+                <RotateCcw class="size-5 shrink-0 text-primary" />
+                <div>
+                  <h2 id="review-h" class="font-semibold">Bugün tekrar: {{ reviewDue }} soru</h2>
+                  <p class="text-sm text-muted-foreground">Yaklaşık {{ reviewMinutes }} dk · günlük hedefe dahil</p>
+                </div>
+              </div>
+              <ElfButton as-child><NuxtLink to="/review">Tekrara başla</NuxtLink></ElfButton>
             </ElfCardContent>
           </ElfCard>
         </section>
