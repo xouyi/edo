@@ -2,7 +2,7 @@
 import { CircleCheck, CircleX, KeyRound } from '@lucide/vue'
 
 // Settings -> AI: the account's own Claude API key. The browser only ever sees the last four characters.
-interface Status { hasKey: boolean; last4: string | null; addedAt: string | null; unreadable: boolean; canStore: boolean; owner: boolean; serverKey: boolean }
+interface Status { hasKey: boolean; last4: string | null; addedAt: string | null; unreadable: boolean; canStore: boolean; needsUpdate?: boolean; owner: boolean; serverKey: boolean }
 const { data, refresh, error: loadError } = await useApiFetch<Status>('/api/app/account/ai-key')
 
 const key = ref('')
@@ -14,7 +14,7 @@ const test = ref<{ ok: boolean; message: string } | null>(null)
 const removing = ref(false)
 const confirmOpen = ref(false)
 
-const showForm = computed(() => !data.value?.hasKey || editing.value)
+const showForm = computed(() => !data.value?.needsUpdate && (!data.value?.hasKey || editing.value))
 
 async function save() {
   saveError.value = ''
@@ -81,7 +81,11 @@ async function remove() {
         </ElfAlertDescription>
       </ElfAlert>
 
-      <ElfAlert v-if="!data.canStore" variant="warning">
+      <ElfAlert v-if="data.needsUpdate" variant="warning">
+        <ElfAlertTitle>The database needs an update</ElfAlertTitle>
+        <ElfAlertDescription>Personal keys are stored in a table this site does not have yet. The site operator has to run <code>edo site setup</code>, then reload this page.</ElfAlertDescription>
+      </ElfAlert>
+      <ElfAlert v-else-if="!data.canStore" variant="warning">
         <ElfAlertTitle>Keys cannot be saved yet</ElfAlertTitle>
         <ElfAlertDescription>The site operator has to set <code>EDO_SECRET</code> on the server first.</ElfAlertDescription>
       </ElfAlert>

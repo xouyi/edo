@@ -87,8 +87,11 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
       />
 
       <div v-else class="grid grid-cols-1 gap-x-12 gap-y-7 md:gap-y-8 lg:grid-cols-[minmax(0,1fr)_16rem] 2xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_17rem] 2xl:gap-x-14">
+        <!-- On very wide screens the page is three independent columns (do now / queue / your day), so a short queue never
+             leaves a hole above "Updated". Below that the two wrappers dissolve (display: contents) and the sections flow as one list. -->
+        <div class="max-2xl:contents 2xl:col-start-1 2xl:row-start-1 2xl:flex 2xl:flex-col 2xl:gap-8">
         <!-- Continue: the one thing to do next. -->
-        <section v-if="hero" aria-labelledby="hero-h" class="lg:col-start-1 2xl:row-start-1">
+        <section v-if="hero" aria-labelledby="hero-h" class="order-1 lg:col-start-1">
           <ElfCard class="relative gap-0 py-0 transition-colors hover:border-primary/50">
             <div class="flex flex-col gap-4 p-5 md:gap-5 md:p-7">
               <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">{{ resuming ? 'Continue reading' : 'Start next' }} · {{ hero.project.title }}</p>
@@ -109,14 +112,82 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
             </div>
           </ElfCard>
         </section>
-        <section v-else class="flex flex-col items-start gap-2 lg:col-start-1">
+        <section v-else class="order-1 flex flex-col items-start gap-2 lg:col-start-1">
           <h2 class="text-lg font-semibold">All lessons read</h2>
           <p class="text-sm text-muted-foreground">Ask your agent for new lessons, or revisit a finished one from Projects.</p>
           <ElfButton as-child variant="outline" class="min-h-11"><NuxtLink to="/projects">Open projects</NuxtLink></ElfButton>
         </section>
 
-        <!-- Goal and streak: a strip on phones and tablets, a quiet column beside the lesson on large screens. -->
-        <section aria-label="Your day" class="lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1 lg:row-span-4 lg:self-start lg:border-l lg:pl-8 2xl:col-start-3">
+        <!-- Review -->
+        <section aria-labelledby="review-h" class="order-3 lg:col-start-1">
+          <div v-if="reviewDue" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl bg-muted/60 px-4 py-3 md:px-5">
+            <div class="flex min-w-0 items-center gap-3">
+              <RotateCcw class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div>
+                <h2 id="review-h" class="text-sm font-semibold md:text-base">{{ reviewDue }} {{ reviewDue === 1 ? 'question' : 'questions' }} to review</h2>
+                <p class="text-xs text-muted-foreground md:text-sm">About {{ reviewDue }} min · counts toward your goal</p>
+              </div>
+            </div>
+            <ElfButton as-child :variant="hero ? 'secondary' : 'default'" class="min-h-11 w-full sm:w-auto"><NuxtLink to="/review">Start review<ArrowRight /></NuxtLink></ElfButton>
+          </div>
+          <p v-else class="flex items-center gap-2 text-sm text-muted-foreground">
+            <CalendarClock class="size-4 shrink-0" />
+            <span id="review-h">No review due<template v-if="review?.nextDueAt"> · next question {{ formatDateTime(review.nextDueAt) }}</template>.</span>
+          </p>
+        </section>
+
+        </div>
+
+        <div class="max-2xl:contents 2xl:col-start-2 2xl:row-start-1 2xl:flex 2xl:flex-col 2xl:gap-8">
+        <section v-if="rest.length" aria-labelledby="queue-h" class="order-3 flex flex-col gap-1 lg:col-start-1">
+          <h2 id="queue-h" class="text-lg font-semibold">Up next</h2>
+          <ul class="stagger flex flex-col">
+            <LessonRow
+              v-for="i in rest"
+              :key="i.project.slug + i.lesson.slug"
+              :to="href(i)"
+              :title="i.lesson.title"
+              :summary="i.lesson.summary"
+              :minutes="i.lesson.minutes"
+              :level="i.lesson.level"
+              :kind="i.lesson.kind"
+              :tags="i.lesson.tags"
+              :version="i.lesson.version"
+              :status="i.status"
+              :scroll="i.scroll"
+              :open-feedback="i.openFeedback"
+              :project="i.project.title"
+              :total="i.total"
+              :dim="i.beyondGoal"
+            />
+          </ul>
+        </section>
+        <p v-else-if="!hero" class="order-3 text-sm text-muted-foreground lg:col-start-1">Nothing left to read. Ask your agent for new lessons.</p>
+
+        <section v-if="data.updated.length" aria-labelledby="upd-h" class="order-3 flex flex-col gap-1 lg:col-start-1">
+          <div>
+            <h2 id="upd-h" class="text-lg font-semibold">Updated</h2>
+            <p class="text-sm text-muted-foreground">Lessons you finished have a new version.</p>
+          </div>
+          <ul class="flex flex-col">
+            <LessonRow
+              v-for="i in data.updated"
+              :key="i.project.slug + i.lesson.slug"
+              :to="href(i)"
+              :title="i.lesson.title"
+              :summary="i.lesson.summary"
+              :minutes="i.lesson.minutes"
+              :version="i.lesson.version"
+              :status="i.status"
+              :project="i.project.title"
+              updated
+            />
+          </ul>
+        </section>
+        </div>
+
+        <!-- Goal and streak: a strip under the lesson on phones and tablets (hence `order`), a quiet column on large screens. -->
+        <section aria-label="Your day" class="order-2 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1 lg:row-span-4 lg:self-start lg:border-l lg:pl-8 2xl:col-start-3 2xl:row-span-1">
           <div v-if="!stats" class="flex items-center gap-5 lg:flex-col lg:items-start">
             <ElfSkeleton class="size-20 shrink-0 rounded-full lg:size-24" />
             <div class="flex w-full flex-1 flex-col gap-2.5"><ElfSkeleton class="h-5 w-3/4" /><ElfSkeleton class="h-4 w-1/2" /><ElfSkeleton class="h-5 w-full" /></div>
@@ -155,70 +226,6 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
               </div>
             </div>
           </div>
-        </section>
-
-        <!-- Review -->
-        <section aria-labelledby="review-h" class="lg:col-start-1 2xl:row-start-2">
-          <div v-if="reviewDue" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl bg-muted/60 px-4 py-3 md:px-5">
-            <div class="flex min-w-0 items-center gap-3">
-              <RotateCcw class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <div>
-                <h2 id="review-h" class="text-sm font-semibold md:text-base">{{ reviewDue }} {{ reviewDue === 1 ? 'question' : 'questions' }} to review</h2>
-                <p class="text-xs text-muted-foreground md:text-sm">About {{ reviewDue }} min · counts toward your goal</p>
-              </div>
-            </div>
-            <ElfButton as-child :variant="hero ? 'secondary' : 'default'" class="min-h-11 w-full sm:w-auto"><NuxtLink to="/review">Start review<ArrowRight /></NuxtLink></ElfButton>
-          </div>
-          <p v-else class="flex items-center gap-2 text-sm text-muted-foreground">
-            <CalendarClock class="size-4 shrink-0" />
-            <span id="review-h">No review due<template v-if="review?.nextDueAt"> · next question {{ formatDateTime(review.nextDueAt) }}</template>.</span>
-          </p>
-        </section>
-
-        <section v-if="rest.length" aria-labelledby="queue-h" class="flex flex-col gap-1 lg:col-start-1 2xl:col-start-2 2xl:row-span-2 2xl:row-start-1">
-          <h2 id="queue-h" class="text-lg font-semibold">Up next</h2>
-          <ul class="stagger flex flex-col">
-            <LessonRow
-              v-for="i in rest"
-              :key="i.project.slug + i.lesson.slug"
-              :to="href(i)"
-              :title="i.lesson.title"
-              :summary="i.lesson.summary"
-              :minutes="i.lesson.minutes"
-              :level="i.lesson.level"
-              :kind="i.lesson.kind"
-              :tags="i.lesson.tags"
-              :version="i.lesson.version"
-              :status="i.status"
-              :scroll="i.scroll"
-              :open-feedback="i.openFeedback"
-              :project="i.project.title"
-              :total="i.total"
-              :dim="i.beyondGoal"
-            />
-          </ul>
-        </section>
-        <p v-else-if="!hero" class="text-sm text-muted-foreground lg:col-start-1">Nothing left to read. Ask your agent for new lessons.</p>
-
-        <section v-if="data.updated.length" aria-labelledby="upd-h" class="flex flex-col gap-1 lg:col-start-1 2xl:col-start-2 2xl:row-start-3">
-          <div>
-            <h2 id="upd-h" class="text-lg font-semibold">Updated</h2>
-            <p class="text-sm text-muted-foreground">Lessons you finished have a new version.</p>
-          </div>
-          <ul class="flex flex-col">
-            <LessonRow
-              v-for="i in data.updated"
-              :key="i.project.slug + i.lesson.slug"
-              :to="href(i)"
-              :title="i.lesson.title"
-              :summary="i.lesson.summary"
-              :minutes="i.lesson.minutes"
-              :version="i.lesson.version"
-              :status="i.status"
-              :project="i.project.title"
-              updated
-            />
-          </ul>
         </section>
       </div>
     </template>
