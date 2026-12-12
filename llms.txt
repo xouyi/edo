@@ -1,0 +1,24 @@
+# edo
+
+> edo turns "I let the AI do it but did not really understand it" into short lessons. Coding agents (Claude Code, Codex, Antigravity) write lessons about the owner's code into a project's `.edo/` folder using skills that `edo init` installs; `edo push` uploads them to the owner's own self-hosted site (Nuxt + Supabase), where the owner reads them, takes quizzes with spaced repetition and asks a Claude tutor. Feedback flows back to the agent with `edo pull`. The CLI is `@xouyi/edo` (needs the Bun runtime, not Node). There is no hosted service: every user runs their own site.
+
+## Start here
+
+- [README](README.md): what edo is, the loop, quick start for the CLI and for hosting the site
+- [AGENTS.md](AGENTS.md): instructions for AI coding agents: install edo for a user, and work on this repository
+- [Self-hosting](docs/SELF-HOSTING.md): a new Supabase project, `edo site setup`, optional Vercel deployment, troubleshooting
+
+## Reference
+
+- [Specification](docs/SPEC.md): `.edo/` layout, CLI commands, HTTP API, site and data model
+- [CLI package README](cli/README.md): install and command table as shown on npm
+- [Skills](skills/README.md): the lesson-writing skills and `skills/manifest.json` (where each agent wants them)
+- [Site README](site/README.md): environment variables, Vercel limits, tutor, fixture mode
+- [Releasing](docs/RELEASING.md): how the owner publishes the CLI to npm
+- [Contributing](CONTRIBUTING.md): setup, tests, adding a migration or an agent
+
+## Optional
+
+- [Changelog](CHANGELOG.md)
+- [Lesson format source](packages/format/src/schema.ts): the zod schemas that define lessons, quizzes and API types
+- [Migrations](supabase/migrations): the site's SQL, applied in name order by `edo site setup`

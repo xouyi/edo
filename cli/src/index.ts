@@ -1,5 +1,12 @@
 #!/usr/bin/env bun
+import pkg from '../package.json'
 import { CliError } from './lib/errors.ts'
+
+// edo uses Bun APIs (Bun.sql, Bun.file, Bun.serve); say so plainly instead of failing with "Bun is not defined".
+if (typeof Bun === 'undefined') {
+  console.error('edo needs the Bun runtime (https://bun.sh); it does not run on Node.js.\nInstall Bun, then run: bunx @xouyi/edo <command>   or   bun add -g @xouyi/edo')
+  process.exit(1)
+}
 
 interface Command {
   usage: string
@@ -47,7 +54,7 @@ async function main(argv: string[]): Promise<number> {
     return name ? 0 : 2
   }
   if (name === '--version' || name === '-v') {
-    console.log((await Bun.file(new URL('../package.json', import.meta.url)).json()).version)
+    console.log(pkg.version)
     return 0
   }
   const load = commands[name]

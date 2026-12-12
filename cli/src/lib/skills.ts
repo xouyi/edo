@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { z } from 'zod'
 import { CliError } from './errors.ts'
+import { bundleDirs } from './paths.ts'
 import type { Project } from './project.ts'
 
 const relPath = z
@@ -22,12 +23,10 @@ export interface SkillsBundle {
   manifest: SkillsManifest
 }
 
-const cliDir = resolve(import.meta.dir, '..', '..')
-
-/** EDO_SKILLS_DIR, then <cli>/skills (published build), then <repo>/skills. */
+/** EDO_SKILLS_DIR, else the skills shipped in the package (<package>/skills), or <repo>/skills in a checkout. */
 export async function loadSkills(): Promise<SkillsBundle> {
   const env = process.env.EDO_SKILLS_DIR
-  const candidates = env ? [resolve(env)] : [join(cliDir, 'skills'), join(cliDir, '..', 'skills')]
+  const candidates = env ? [resolve(env)] : bundleDirs('skills', 'skills')
   for (const dir of candidates) {
     const text = await readFile(join(dir, 'manifest.json'), 'utf8').catch(() => null)
     if (text === null) continue

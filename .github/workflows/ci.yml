@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tests, typecheck, build, packed-binary smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Install (root workspace)
+        run: bun install --frozen-lockfile
+      # The site is its own project. The CLI tests also read its Supabase test stub, so install it before them.
+      - name: Install (site)
+        working-directory: site
+        run: bun install --frozen-lockfile
+      - name: Tests (packages and CLI)
+        run: bun test packages cli
+      - name: Typecheck (packages and CLI)
+        run: bun run typecheck
+      - name: Build the CLI package
+        run: bun run build:cli
+      - name: Smoke test the packed binary
+        run: bun run smoke:cli
+      - name: Tests (site)
+        working-directory: site
+        run: bun test
+      - name: Typecheck (site)
+        working-directory: site
+        run: bun run typecheck

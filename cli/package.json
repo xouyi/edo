@@ -1,21 +1,39 @@
 {
   "name": "@xouyi/edo",
   "version": "0.1.0",
-  "description": "edo CLI: turn what you did not understand into lessons and read them on your own site",
+  "license": "MIT",
+  "description": "Turn what you did not understand into lessons: the edo CLI installs lesson-writing skills into Claude Code, Codex and Antigravity and pushes the lessons to your own site",
+  "keywords": ["edo", "lessons", "learning", "spaced-repetition", "claude-code", "codex", "antigravity", "ai-agents", "cli", "bun"],
+  "homepage": "https://github.com/xouyi/edo#readme",
+  "bugs": {
+    "url": "https://github.com/xouyi/edo/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xouyi/edo.git",
+    "directory": "cli"
+  },
   "type": "module",
   "bin": {
-    "edo": "./src/index.ts"
+    "edo": "dist/edo.js"
+  },
+  "files": ["dist", "skills", "migrations", "LICENSE"],
+  "engines": {
+    "bun": ">=1.3.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
+    "build": "bun scripts/build.ts",
+    "prepack": "bun scripts/build.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": {
+  "devDependencies": {
     "@edo/format": "workspace:*",
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
     "yaml": "^2.6.0",
     "zod": "^3.24.0"
-  },
-  "devDependencies": {
-    "@electric-sql/pglite": "^0.6.1",
-    "@electric-sql/pglite-socket": "^0.3.1"
   }
 }

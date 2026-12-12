@@ -12,10 +12,10 @@ executable form of sections 2 and 5: when this text and the zod schemas disagree
 | Path               | What it is                                                                 |
 | ------------------ | -------------------------------------------------------------------------- |
 | `packages/format/` | Zod schemas, parsers, content hash. Imported by the CLI and the site.      |
-| `cli/`             | `edo` command (Bun + TypeScript). Scaffolds `.edo/`, validates, pushes.    |
+| `cli/`             | `edo` command (Bun + TypeScript), published as `@xouyi/edo`. Scaffolds `.edo/`, validates, pushes, administers the site's database. Needs Bun at runtime. |
 | `skills/`          | Agent skills that write lessons, plus the manifest that says where each coding agent wants them. |
 | `site/`            | Nuxt 4 + ElfUI + Supabase. Reading, video, quiz, spaced repetition, chat.  |
-| `supabase/`        | SQL migrations for the site's database.                                    |
+| `supabase/`        | SQL migrations for the site's database (three so far; `edo site setup` applies them). |
 
 Flow: a coding agent (Claude Code, Codex, Antigravity) follows a skill and writes a lesson into
 `.edo/lessons/` → `edo push` validates it and uploads it → the site stores it as a new version →
@@ -87,12 +87,12 @@ in the project. `EDO_SITE` and `EDO_API_KEY` override it.
 | `edo push [slug...]`          | Validates, then uploads every lesson whose hash differs from the site's. `--message "<note>"` records what changed; `--dry-run` uploads nothing. |
 | `edo pull`                    | Writes open feedback into `.edo/feedback/`.                         |
 | `edo feedback resolve <id>...`| Marks feedback as handled on the site.                              |
-| `edo site setup`               | Site owner only. Applies `supabase/migrations/*.sql` to the Supabase database (schema `edo`, tracked in `edo.schema_migrations`) and exposes the schema to the Data API. Reads `EDO_DATABASE_URL`, never a flag. |
+| `edo site setup`               | Site owner only. Applies the SQL migrations (`supabase/migrations/` in a checkout, `migrations/` in the npm package) to the Supabase database (schema `edo`, tracked in `edo.schema_migrations`, one transaction per file) and exposes the schema to the Data API. Reads `EDO_DATABASE_URL`, never a flag. `--dry-run`, `--skip-expose`. |
 | `edo site user add <email>`    | Site owner only. Creates a confirmed login through the Auth admin API; the password is typed at a hidden prompt. |
 | `edo site check`               | Site owner only. Read-only diagnosis of the Supabase project and site configuration. |
 | `edo video check <url>...`    | Prints title and channel for each URL, exit 1 if any does not exist. For agents to verify links before writing them into a lesson. |
 
-Every command supports `--json` for machine-readable output, because agents call the CLI.
+Every command supports `--json` and `--help` for machine-readable output, because agents call the CLI.
 Exit codes: 0 ok, 1 validation or remote failure, 2 usage error.
 
 Secret scan: before a lesson leaves the machine, `validate` and `push` search `lesson.md`,
@@ -112,8 +112,8 @@ manifest, `skills/manifest.json`, that tells the CLI where each agent expects th
   "instructions": "instructions.md",
   "agents": {
     "claude": { "skillsDir": ".claude/skills", "instructionsFile": "CLAUDE.md" },
-    "codex": { "skillsDir": "<verified path>", "instructionsFile": "AGENTS.md" },
-    "antigravity": { "skillsDir": "<verified path>", "instructionsFile": "<verified path>" }
+    "codex": { "skillsDir": ".agents/skills", "instructionsFile": "AGENTS.md" },
+    "antigravity": { "skillsDir": ".agents/skills", "instructionsFile": "AGENTS.md" }
   }
 }
 ```
@@ -124,6 +124,10 @@ manifest, `skills/manifest.json`, that tells the CLI where each agent expects th
 else). If an agent has no skill mechanism, `skillsDir` is `null` and its instructions block tells
 it to read the skill files from `.edo/skills/`, where the CLI then copies them. The CLI treats
 the manifest as data: adding an agent means editing the manifest, not the CLI.
+
+Where the files come from: `EDO_SKILLS_DIR`, else the repository's `skills/` (a checkout), else the `skills/` folder shipped in the
+npm package (a build copy made by `bun run build:cli`). The manifest `version` equals the CLI version, and `edo init` / `edo update`
+record it as `skills:` in `.edo/config.yaml`.
 
 Skills:
 
@@ -164,23 +168,52 @@ The server:
 
 ## 6. Site
 
-- Closed system: no public sign-up. Supabase Auth with email + password; an account exists only
-  if created in the Supabase dashboard, and the server additionally checks the email against the
-  `EDO_ALLOWED_EMAILS` allow-list. Everything except `/login` requires a session.
+- Private. Supabase Auth with e-mail + password. Every route except `/welcome`, `/login` and `/guide` (static text) requires a
+  session; `server/middleware/auth.ts` enforces this before any handler, and authenticates `/api/v1/*` by API key.
+- Accounts: see "Accounts" below.
 - API keys: created and revoked in Settings. Shown once, stored as a sha256 hash plus a short
   prefix, format `edo_<32+ random base62 chars>`. Each key has a name and a last-used time.
 - Every table has row-level security: a user sees only their own rows. API-key requests run
   server-side with the service role and always filter by the key's owner.
-- AI features call the Claude API from server routes only, with the user's `ANTHROPIC_API_KEY`
-  from the server environment. The key never reaches the browser.
+- AI features call the Claude API from server routes only, with `ANTHROPIC_API_KEY` from the server environment (model
+  `EDO_CLAUDE_MODEL`). The key never reaches the browser. Without a key the AI features show a notice and quizzes self-grade.
+- The tutor (Ask tab on a lesson) is an agent with tools, not a plain chat. Through the signed-in user's row-level-security client
+  it can search and read the user's other lessons, save a note or request a new lesson (both written to `feedback`, so `edo pull`
+  delivers them to the coding agent), and show one practice question (sealed with `EDO_SECRET`). Messages can quote lesson passages
+  and carry up to four images (stored in the private `edo-assets` bucket under `<user>/chat/`). Answers stream as NDJSON events.
+  Optional Anthropic web search with `EDO_TUTOR_WEB_SEARCH=1`. Details: `site/README.md`.
 - Lesson HTML pages and markdown are untrusted input: markdown is sanitised, HTML pages render in
   `<iframe sandbox="allow-scripts">` without `allow-same-origin`.
+- Fixture mode: with `EDO_FIXTURE=1` in a dev server (never in a production build) the site acts as one sample user over in-memory
+  data and canned AI answers, so the UI can be worked on without Supabase.
+
+### Accounts
+
+<!-- ACCOUNTS: owner to update. Written from what the code does today. -->
+
+Today the site is closed: no public sign-up page. A login exists only if it was created (`edo site user add <email>`, or the
+Supabase dashboard), and the server additionally checks the e-mail against the `EDO_ALLOWED_EMAILS` allow-list on every request. An
+empty list lets nobody in. Supabase's own sign-up endpoint should be turned off (`edo site check` verifies it).
+
+An open mode (`EDO_SIGNUP=open`, sign-up with e-mail confirmation, password reset, per-user Claude API keys) is being added and is
+not described here until it exists.
+
+### Data
 
 All tables and functions live in the Postgres schema `edo`, not `public`; every Supabase client
 uses `db: { schema: 'edo' }`. `anon` has no privileges there at all. Migration files run once each,
-in name order, one transaction per file, and are never edited after being applied.
+in name order, one transaction per file, and are never edited after being applied. `edo site setup` records them in
+`edo.schema_migrations`. The three migrations: `20261206000000_init.sql` (schema, tables, RLS, `edo_push_version`, the private
+`edo-assets` bucket), `20261206010000_review_scheduling.sql` (quiz cards stay unscheduled until the lesson is marked done),
+`20261212000000_tutor_agent.sql` (chat quotes, images and tool activity; chat image storage policies).
 
 Data model (see `supabase/migrations`): `api_keys`, `projects`, `lessons`, `lesson_versions`
 (frontmatter, body, quiz, files, content hash, version number), `progress`, `feedback`,
 `quiz_cards` (one per question: due date, interval, ease, repetitions), `quiz_reviews`,
 `chat_messages`.
+
+## 7. Distribution
+
+The CLI is built into one file (`cli/dist/edo.js`, `bun build --target=bun`, shebang `#!/usr/bin/env bun`) that includes
+`@edo/format`, `yaml` and `zod`; the package also ships `skills/` and `migrations/` copies. `docs/RELEASING.md` is the release
+procedure; `bun run smoke:cli` installs the packed tarball into an empty project and runs it. Self-hosting is in `docs/SELF-HOSTING.md`.

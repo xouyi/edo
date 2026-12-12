@@ -1,16 +1,16 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { SQL } from 'bun'
+import type { SQL } from 'bun'
 import { CliError } from './errors.ts'
+import { bundleDirs } from './paths.ts'
 import { scrub } from './siteenv.ts'
 
-const cliDir = resolve(import.meta.dir, '..', '..')
 const LOCAL = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 const LOCK_KEY = 'edo:site:setup'
 
-/** EDO_MIGRATIONS_DIR, then <cli>/migrations (published build), then <repo>/supabase/migrations. */
+/** EDO_MIGRATIONS_DIR, else the migrations shipped in the package (<package>/migrations), or <repo>/supabase/migrations in a checkout. */
 export async function findMigrationsDir(env: Record<string, string | undefined> = process.env): Promise<string> {
-  const candidates = env.EDO_MIGRATIONS_DIR ? [resolve(env.EDO_MIGRATIONS_DIR)] : [join(cliDir, 'migrations'), join(cliDir, '..', 'supabase', 'migrations')]
+  const candidates = env.EDO_MIGRATIONS_DIR ? [resolve(env.EDO_MIGRATIONS_DIR)] : bundleDirs('migrations', join('supabase', 'migrations'))
   for (const dir of candidates) {
     const names = await readdir(dir).catch(() => null)
     if (names?.some((n) => n.endsWith('.sql'))) return dir
@@ -57,7 +57,7 @@ export async function connect(url: string): Promise<Connection> {
   const secrets = [url, password, u.password]
   const clean = new URL(url)
   clean.searchParams.delete('sslmode')
-  const sql = new SQL(clean.toString(), { max: 1, connectionTimeout: 15, prepare: false, tls: local ? (mode === 'require' || mode === 'verify-full' ? true : false) : true })
+  const sql = new Bun.SQL(clean.toString(), { max: 1, connectionTimeout: 15, prepare: false, tls: local ? (mode === 'require' || mode === 'verify-full' ? true : false) : true })
   try {
     await sql`select 1`
   } catch (e) {

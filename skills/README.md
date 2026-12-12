@@ -1,6 +1,6 @@
 # edo skills
 
-Agent-neutral skill folders (`<name>/SKILL.md` + reference files) that teach a coding agent to write edo lessons in the house style, so the user never repeats the instructions. `edo init` / `edo update` copy them; `manifest.json` says where.
+Agent-neutral skill folders (`<name>/SKILL.md` + reference files) that teach a coding agent to write edo lessons in the house style, so the user never repeats the instructions. `edo init` / `edo update` copy them; `manifest.json` says where. The manifest `version` always equals the CLI version (`cli/package.json`); `edo init` / `edo update` record it as `skills:` in `.edo/config.yaml`. The npm package ships a copy of this folder (made by `bun run build:cli`, without this README).
 
 | Skill | Does |
 | --- | --- |
@@ -24,6 +24,6 @@ All three use the same `SKILL.md` folder convention (YAML frontmatter with `name
 ## Adding another agent
 
 1. Find the agent's official docs for project-level skills and instructions. If it has no `SKILL.md`-style mechanism, use `"skillsDir": null` (the CLI then copies skills to `.edo/skills/`).
-2. Add an entry under `agents` in `manifest.json` with `skillsDir` and `instructionsFile`, and add the agent name to `AGENTS` in `packages/format/src/schema.ts`.
+2. Add an entry under `agents` in `manifest.json` with `skillsDir` and `instructionsFile`, and add the agent name to `AGENTS` in `packages/format/src/schema.ts` (see also `CONTRIBUTING.md`).
 3. Add a row to the table above with the documentation URL and date.
 4. If the agent needs a different file format (rules or workflow files), do not fork the skills: convert at install time or point its instructions file at `.edo/skills/`.

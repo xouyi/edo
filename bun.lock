@@ -13,16 +13,14 @@
       "name": "@xouyi/edo",
       "version": "0.1.0",
       "bin": {
-        "edo": "./src/index.ts",
-      },
-      "dependencies": {
-        "@edo/format": "workspace:*",
-        "yaml": "^2.6.0",
-        "zod": "^3.24.0",
+        "edo": "dist/edo.js",
       },
       "devDependencies": {
+        "@edo/format": "workspace:*",
         "@electric-sql/pglite": "^0.6.1",
         "@electric-sql/pglite-socket": "^0.3.1",
+        "yaml": "^2.6.0",
+        "zod": "^3.24.0",
       },
     },
     "packages/format": {

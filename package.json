@@ -1,11 +1,16 @@
 {
   "name": "edo-monorepo",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "workspaces": ["packages/*", "cli"],
   "scripts": {
     "test": "bun test packages cli",
-    "typecheck": "bun run --filter '*' typecheck"
+    "typecheck": "bun run --filter '*' typecheck",
+    "build:cli": "bun cli/scripts/build.ts",
+    "smoke:cli": "bun cli/scripts/smoke.ts",
+    "test:site": "cd site && bun test && bun run typecheck",
+    "check": "bun run test && bun run typecheck && bun run build:cli && bun run smoke:cli && bun run test:site"
   },
   "devDependencies": {
     "@types/bun": "latest",

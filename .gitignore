@@ -7,3 +7,16 @@ dist/
 !.env.example
 *.log
 .DS_Store
+
+# CLI build output (bun run build:cli): bundle plus copies of skills/ and supabase/migrations/
+cli/dist/
+cli/skills/
+cli/migrations/
+cli/LICENSE
+*.tgz
+# Bun's local install cache
+.bun/
+# Editors and OS
+.idea/
+.vscode/
+Thumbs.db
