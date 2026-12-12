@@ -27,8 +27,9 @@ export async function ask(question: string, fallback = ''): Promise<string> {
 export function askSecret(question: string, trim = true): Promise<string> {
   return new Promise((resolve) => {
     const stdin = process.stdin
-    process.stderr.write(question)
+    // Echo goes off before the prompt appears, so input that arrives right after it (a paste, a script) is never shown.
     stdin.setRawMode(true)
+    process.stderr.write(question)
     stdin.resume()
     stdin.setEncoding('utf8')
     let buf = ''

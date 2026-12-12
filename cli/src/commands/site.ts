@@ -203,7 +203,9 @@ async function check(argv: string[]): Promise<number> {
   const env = await loadEnv(values['env-file'])
   const checks: Check[] = []
   const add = (name: string, status: Status, message: string, required = true) => checks.push({ name, status, message, required })
-  const secrets = [env.SUPABASE_KEY, env.SUPABASE_SERVICE_KEY, env.ANTHROPIC_API_KEY, env.EDO_SECRET, env.EDO_DATABASE_URL]
+  const secrets = [env.SUPABASE_KEY, env.SUPABASE_SERVICE_KEY, env.ANTHROPIC_API_KEY, env.EDO_SECRET, env.EDO_DATABASE_URL, env.RESEND_API_KEY, env.EDO_MAIL_HOOK_SECRET]
+  // The site's rule: exactly `open` opens sign-up, anything else is closed.
+  const open = (env.EDO_SIGNUP ?? '').trim().toLowerCase() === 'open'
   const safe = (s: string) => scrub(s, secrets)
 
   let base: string | null = null
@@ -266,23 +268,32 @@ async function check(argv: string[]): Promise<number> {
     else add(`bucket ${BUCKET}`, 'FAIL', `unexpected answer HTTP ${r.status}`)
   }
 
-  // sign-ups
+  // sign-ups: Supabase must agree with EDO_SIGNUP
   const anyKey = pub ?? svc
-  if (!base || !anyKey) add('sign-ups disabled', 'skipped', 'needs SUPABASE_URL and a key')
+  const signups = open ? 'sign-ups enabled' : 'sign-ups disabled'
+  if (!base || !anyKey) add(signups, 'skipped', 'needs SUPABASE_URL and a key')
   else {
     const r = await call(`${base}/auth/v1/settings`, keyHeaders(anyKey))
-    if ('error' in r) add('sign-ups disabled', 'FAIL', safe(r.error))
-    else if (r.body?.disable_signup === true) add('sign-ups disabled', 'ok', 'public sign-ups are off')
-    else if (r.body?.disable_signup === false) add('sign-ups disabled', 'FAIL', 'public sign-ups are enabled. Dashboard > Authentication > Sign In / Providers > turn off "Allow new users to sign up".')
-    else add('sign-ups disabled', 'FAIL', `could not read disable_signup (HTTP ${r.status})`)
+    const off = 'error' in r ? undefined : r.body?.disable_signup
+    if ('error' in r) add(signups, 'FAIL', safe(r.error))
+    else if (typeof off !== 'boolean') add(signups, 'FAIL', `could not read disable_signup (HTTP ${r.status})`)
+    else if (open) add(signups, off ? 'FAIL' : 'ok', off ? 'EDO_SIGNUP=open but Supabase refuses new users. Dashboard > Authentication > Sign In / Providers > turn on "Allow new users to sign up".' : 'EDO_SIGNUP=open and Supabase accepts new users')
+    else add(signups, off ? 'ok' : 'FAIL', off ? 'public sign-ups are off' : 'public sign-ups are enabled. Dashboard > Authentication > Sign In / Providers > turn off "Allow new users to sign up" (or set EDO_SIGNUP=open if the site is meant to be open).')
   }
 
   // site configuration
   const allowed = (env.EDO_ALLOWED_EMAILS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
-  if (allowed.length) add('EDO_ALLOWED_EMAILS', 'ok', `${allowed.length} address(es)`)
+  if (allowed.length) add('EDO_ALLOWED_EMAILS', 'ok', `${allowed.length} address(es)${open ? ' (the owners)' : ''}`)
+  else if (open) add('EDO_ALLOWED_EMAILS', 'warn', 'empty: no owner account, so nobody uses the server\'s Claude key', false)
   else add('EDO_ALLOWED_EMAILS', 'FAIL', 'empty: nobody can sign in. Set it to a comma-separated list in site/.env and in the hosting provider.')
   add('ANTHROPIC_API_KEY', env.ANTHROPIC_API_KEY ? 'ok' : 'warn', env.ANTHROPIC_API_KEY ? 'set' : 'not set: the AI features stay off (optional)', false)
   add('EDO_SECRET', env.EDO_SECRET ? 'ok' : 'warn', env.EDO_SECRET ? 'set' : 'not set (needed for the features that sign or encrypt server-side)', false)
+
+  // account e-mails through Resend: needed on an open site, optional on a closed one, never half set
+  const mailMissing = ['RESEND_API_KEY', 'EDO_MAIL_FROM', 'EDO_MAIL_HOOK_SECRET'].filter((k) => !(env[k] ?? '').trim())
+  if (!mailMissing.length) add('account e-mail', 'ok', 'Resend is configured (the Send Email hook in Supabase must point at this site)')
+  else if (open || mailMissing.length < 3) add('account e-mail', 'FAIL', `${mailMissing.join(', ')} not set${open ? ': an open site needs to send confirmation e-mails' : ''}. See site/README.md, "E-mail with Resend".`)
+  else add('account e-mail', 'skipped', 'Resend not configured (optional on a closed site)', false)
 
   // optional: pending migrations
   if (!env.EDO_DATABASE_URL) add('pending migrations', 'skipped', 'EDO_DATABASE_URL not set', false)

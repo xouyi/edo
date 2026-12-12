@@ -70,15 +70,16 @@ Every variable:
 | `SUPABASE_KEY` | yes | Publishable key. Safe for the browser; row-level security protects the data | `sb_publishable_...` |
 | `SUPABASE_SERVICE_KEY` | yes | Secret key. **Server only**, bypasses row-level security; used by the CLI API and storage uploads. Never expose it | `sb_secret_...` |
 | `EDO_ALLOWED_EMAILS` | yes | Comma-separated e-mail addresses allowed to use the site. Empty means nobody can sign in | `you@example.com` |
-| `EDO_SECRET` | for practice questions | At least 32 random characters; seals practice-question tokens. Keep it stable | `openssl rand -base64 32` |
+| `EDO_SIGNUP` | optional | `closed` (default) or `open`. Open means anyone can create an account; see [Accounts](#accounts). Read at runtime | `closed` |
+| `EDO_SECRET` | for practice questions and personal Claude keys | At least 32 random characters; seals practice-question tokens and encrypts users' own Claude keys. Keep it stable | `openssl rand -base64 32` |
 | `ANTHROPIC_API_KEY` | optional | Turns on the tutor, AI grading, practice questions. Server only. Empty: the AI features show a notice | `sk-ant-...` |
 | `EDO_CLAUDE_MODEL` | optional | Claude model id | `claude-sonnet-5-5` (default) |
-| `EDO_TUTOR_WEB_SEARCH` | optional | `1` lets the tutor use Anthropic's web search (billed per search) | `1` |
+| `EDO_TUTOR_WEB_SEARCH` | optional | The tutor's web search and video finding are on whenever a Claude key is set (billed per search). `0` turns them off | `0` |
+| `RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET` | for account e-mails | Confirmation and password-reset e-mails through [Resend](https://resend.com). Only needed when other people sign up, or to use "Forgot password?" | see [Accounts](#accounts) |
+| `EDO_SITE_URL` | optional | Public address of the site, used for the links in account e-mails. Unset: the address Supabase called the hook on | `https://edo.example.com` |
 | `EDO_DATABASE_URL` | for `edo site setup` / `check` only | Postgres connection string. Used by the CLI, **not** by the site; do not set it on Vercel | see step 2 |
 
-The variables above are copied from `site/.env.example`, which is the source of truth: if it lists more, those are new.
-
-Account mode (`EDO_SIGNUP`, see [Accounts](#accounts)) and SMTP are only needed if you open the site to other people.
+`site/.env.example` lists the same variables. `EDO_SIGNUP` and the e-mail variables matter only if you open the site to other people; leave them unset otherwise.
 
 Check the file before going on: `edo site check --env-file site/.env` (it will report what is still missing; the database parts
 pass after step 4).
@@ -100,7 +101,7 @@ Project Settings > API (or Integrations > Data API > Settings) > **Exposed schem
 
 Dashboard > Authentication > Sign In / Providers > turn **off** "Allow new users to sign up" and leave social providers off.
 The site's default is a closed system (`EDO_ALLOWED_EMAILS` plus no sign-up page), but Supabase's own sign-up endpoint is public
-unless you close it. `edo site check` fails while it is on. Skip this only if you deliberately run an open site (see Accounts).
+unless you close it. `edo site check` fails while it is on. **Skip this step only if you are opening sign-ups** (see [Accounts](#accounts)): with `EDO_SIGNUP=open` in the env file the check expects the switch to be on instead.
 
 ### 6. Create your login (you)
 
@@ -109,7 +110,7 @@ edo site user add you@example.com --env-file site/.env
 ```
 
 It asks for a password twice at a hidden prompt (at least 12 characters), so it cannot run without a terminal. The e-mail must also
-be in `EDO_ALLOWED_EMAILS`.
+be in `EDO_ALLOWED_EMAILS` (in open mode that list names the owners).
 
 ### 7. Verify
 
@@ -118,7 +119,7 @@ edo site check --env-file site/.env
 ```
 
 Read-only. It checks that the project answers, the `edo` schema is reachable with the service key, `anon` sees nothing, the bucket
-exists and is private, sign-ups are off, the allow-list is set and no migration is pending. Exit code 1 means a required check failed;
+exists and is private, sign-ups match `EDO_SIGNUP` (off on a closed site, on for an open one), the Resend variables are set when the site is open, the allow-list is set and no migration is pending (only when `EDO_DATABASE_URL` is set). Exit code 1 means a required check failed;
 each line says how to fix it.
 
 ### 8. Run it locally
@@ -137,8 +138,8 @@ Sign in, open **Settings**, and create an API key (shown once).
    `bun install --frozen-lockfile`.
 3. Environment Variables (Production, and Preview if you use it): every row of the table in step 3 except `EDO_DATABASE_URL`.
    Set them **before** the first deploy. `SUPABASE_URL` and `SUPABASE_KEY` are baked in at build time: redeploy after changing them.
-4. Deploy. In Supabase, if you ever enable e-mail flows (see Accounts), add the Vercel URL under Authentication > URL Configuration.
-5. Run `edo site check --env-file site/.env` again; it checks Supabase, not Vercel, so also open the deployed URL and sign in.
+4. Deploy. Only for an open site: finish the Supabase side described under [Accounts](#accounts) (it needs the deployed address).
+5. Run `edo site check --env-file site/.env` again (it checks Supabase, not Vercel), then open the deployed URL and sign in.
 
 **Limit: pushes are capped at about 4.5 MB per request on Vercel.** Larger bodies are rejected by the platform with HTTP 413 before
 the site sees them. Keep lesson media small (a lesson's files should total under about 4 MB), or host the site yourself
@@ -158,13 +159,15 @@ edo status
 
 ## Accounts
 
-> The exact steps for opening sign-ups (Supabase e-mail templates, SMTP, Site URL) are in [`site/README.md`](../site/README.md), "Accounts and sign-up".
+> The exact steps for opening sign-ups (Supabase settings, Resend, the hook, Site URL, Terms and Privacy) are in [`site/README.md`](../site/README.md), "Accounts and sign-up" and "E-mail with Resend". Everything else in this guide is for the default closed site.
 
 - **Closed (`EDO_SIGNUP=closed`, the default).** Only e-mail addresses in `EDO_ALLOWED_EMAILS` can use the
   site, and there is no sign-up page. You create each login with `edo site user add`. Claude features use the server's `ANTHROPIC_API_KEY`.
-- **Open (`EDO_SIGNUP=open`).** Anyone can create an account at `/signup`; e-mail confirmation is required. This needs SMTP and the
-  site's URLs configured in Supabase: Authentication > Emails > SMTP Settings (Supabase's built-in mailer is for testing only and
-  heavily rate limited), and Authentication > URL Configuration > Site URL and Redirect URLs set to your deployed address. Turn
+- **Open (`EDO_SIGNUP=open`).** Anyone can create an account at `/signup`; e-mail confirmation is required. This needs a real
+  e-mail sender, because Supabase's built-in mailer is for testing only and heavily rate limited. edo sends account e-mails through
+  Resend: verify your domain there, set `RESEND_API_KEY`, `EDO_MAIL_FROM` and `EDO_MAIL_HOOK_SECRET`, and enable Supabase's Send Email
+  hook (Authentication > Hooks) with the URL `https://<your site>/api/public/auth/email-hook`. Also set Authentication > URL
+  Configuration > Site URL to your deployed address. Turn
   "Allow new users to sign up" **on** in Supabase for this mode (step 5 applies to the closed mode). A password-reset flow exists.
   `/terms` and `/privacy` are placeholder pages: as the host you must write them before inviting anyone.
 - **Who pays for Claude.** `ANTHROPIC_API_KEY` on the server is used only for the owner e-mails in `EDO_ALLOWED_EMAILS`. Every other
@@ -193,13 +196,13 @@ the CLI ships a copy of them. **Never edit a migration that was applied**; new c
 | `PGRST106` / "The schema must be one of the following" | The `edo` schema is not exposed. `edo site setup` sets it (role setting `pgrst.db_schemas`) and reloads PostgREST. Manual alternative: dashboard > Project Settings > API (or Integrations > Data API > Settings) > Exposed schemas > add `edo`. If you set it by SQL once, that role setting wins over the dashboard field; hand control back with `alter role authenticator reset pgrst.db_schemas;` |
 | `PGRST205`, "table edo.projects not found" | Schema is exposed but migrations are missing: run `edo site setup` |
 | `42501` permission denied | The service role lacks grants: run `edo site setup`, and check `SUPABASE_SERVICE_KEY` really is the secret key, not the publishable one |
-| Sign-in refused although the password is right | The e-mail is not in `EDO_ALLOWED_EMAILS` (on the host too: Vercel > Settings > Environment Variables, then redeploy). The check is case-insensitive and exact |
+| Sign-in refused although the password is right (closed mode) | The e-mail is not in `EDO_ALLOWED_EMAILS` (on the host too: Vercel > Settings > Environment Variables, then redeploy). The check is case-insensitive and exact |
 | The Ask (tutor) tab errors after an update | A migration is pending (the tutor needs `20261212000000_tutor_agent.sql`). Run `edo site setup`, then reload; `edo site check` lists pending migrations when `EDO_DATABASE_URL` is set |
 | `edo push` fails with HTTP 413 or a non-JSON error on Vercel | The request is over about 4.5 MB because of large images or clips. Shrink the media, or self-host the site without that limit |
 | `edo push` says 401 | The API key was revoked or mistyped. Create a new one in Settings and run `edo login` again |
 | `edo site user add` says it needs a terminal | It reads the password with a hidden prompt; run it in an interactive shell |
-| Practice questions return 503 | `EDO_SECRET` is missing or shorter than 32 characters |
-| The tutor, grading and practice questions show a notice | `ANTHROPIC_API_KEY` is not set on the server (this is the intended behaviour without a key) |
+| Practice questions return 503, or saving a personal Claude key is refused | `EDO_SECRET` is missing or shorter than 32 characters |
+| The tutor, grading and practice questions show a notice | No Claude key: `ANTHROPIC_API_KEY` is not set on the server, or (open mode, non-owner account) the user has not added their own key in Settings. This is the intended behaviour without a key |
 | `edo` says it needs Bun | Install Bun (https://bun.sh); the CLI does not run on Node.js |
 
 Still stuck? Run `edo site check --env-file site/.env --json` and open an issue with the output (it never prints secrets).

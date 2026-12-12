@@ -35,10 +35,10 @@ const code = `await auth.refreshSession()
         </div>
 
         <ElfTabs v-model="tab" class="mt-4 min-h-0 flex-1">
-          <ElfTabsList aria-label="Lesson sections" class="w-full">
-            <ElfTabsTrigger value="read" class="flex-1"><NotebookPen class="size-4" />Read</ElfTabsTrigger>
-            <ElfTabsTrigger value="quiz" class="flex-1"><Lightbulb class="size-4" />Quiz</ElfTabsTrigger>
-            <ElfTabsTrigger value="ask" class="flex-1"><CircleHelp class="size-4" />Ask</ElfTabsTrigger>
+          <ElfTabsList aria-label="Lesson sections" class="h-auto w-full">
+            <ElfTabsTrigger value="read" class="min-h-11 flex-1"><NotebookPen class="size-4" />Read</ElfTabsTrigger>
+            <ElfTabsTrigger value="quiz" class="min-h-11 flex-1"><Lightbulb class="size-4" />Quiz</ElfTabsTrigger>
+            <ElfTabsTrigger value="ask" class="min-h-11 flex-1"><CircleHelp class="size-4" />Ask</ElfTabsTrigger>
           </ElfTabsList>
 
           <ElfTabsContent value="read" class="lp-swap pt-4">
@@ -76,7 +76,7 @@ const code = `await auth.refreshSession()
       </div>
 
       <div class="lp-screen-fade">
-        <ElfButton size="lg" class="w-full" tabindex="-1"><Check />Mark as done</ElfButton>
+        <ElfButton size="lg" class="h-11 w-full" tabindex="-1"><Check />Mark as done</ElfButton>
       </div>
     </div>
   </div>

@@ -48,10 +48,10 @@ async function undo(e: LiveActivity) {
             <span class="min-w-0">{{ e.summary || e.label }}</span>
           </span>
           <span v-if="e.ui?.kind === 'lessons'" class="flex flex-col gap-0.5 pl-4.5">
-            <NuxtLink v-for="l in e.ui.items" :key="l.project + l.lesson" :to="`/projects/${l.project}/${l.lesson}`" class="min-w-0 truncate text-primary underline-offset-2 hover:underline">{{ l.title }}</NuxtLink>
+            <NuxtLink v-for="l in e.ui.items" :key="l.project + l.lesson" :to="`/projects/${l.project}/${l.lesson}`" class="min-w-0 truncate py-3.5 text-primary underline-offset-2 hover:underline">{{ l.title }}</NuxtLink>
           </span>
           <span v-if="e.sources?.length" class="flex flex-col gap-0.5 pl-4.5">
-            <a v-for="s in e.sources" :key="s.url" :href="s.url" target="_blank" rel="noopener noreferrer" class="min-w-0 truncate text-primary underline-offset-2 hover:underline">{{ s.title }}</a>
+            <a v-for="s in e.sources" :key="s.url" :href="s.url" target="_blank" rel="noopener noreferrer" class="min-w-0 truncate py-3.5 text-primary underline-offset-2 hover:underline">{{ s.title }}</a>
           </span>
         </li>
       </ul>

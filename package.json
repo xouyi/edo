@@ -5,7 +5,7 @@
   "type": "module",
   "workspaces": ["packages/*", "cli"],
   "scripts": {
-    "test": "bun test packages cli",
+    "test": "bun test --timeout 30000 packages cli",
     "typecheck": "bun run --filter '*' typecheck",
     "build:cli": "bun cli/scripts/build.ts",
     "smoke:cli": "bun cli/scripts/smoke.ts",

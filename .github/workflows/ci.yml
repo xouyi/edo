@@ -28,7 +28,7 @@ jobs:
         working-directory: site
         run: bun install --frozen-lockfile
       - name: Tests (packages and CLI)
-        run: bun test packages cli
+        run: bun run test
       - name: Typecheck (packages and CLI)
         run: bun run typecheck
       - name: Build the CLI package

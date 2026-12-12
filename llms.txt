@@ -13,7 +13,7 @@
 - [Specification](docs/SPEC.md): `.edo/` layout, CLI commands, HTTP API, site and data model
 - [CLI package README](cli/README.md): install and command table as shown on npm
 - [Skills](skills/README.md): the lesson-writing skills and `skills/manifest.json` (where each agent wants them)
-- [Site README](site/README.md): environment variables, Vercel limits, tutor, fixture mode
+- [Site README](site/README.md): environment variables, Vercel limits, accounts and sign-up, e-mail with Resend, tutor, fixture mode
 - [Releasing](docs/RELEASING.md): how the owner publishes the CLI to npm
 - [Contributing](CONTRIBUTING.md): setup, tests, adding a migration or an agent
 

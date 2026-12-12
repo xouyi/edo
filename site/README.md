@@ -1,7 +1,7 @@
 # edo site
 
 Nuxt 4 + ElfUI (`@xouyi/elfui`) + Supabase. A private reading site: lessons arrive from the `edo` CLI over an
-HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Single owner, closed system. UI language: English.
+HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Closed single-owner site by default; sign-up can be opened (see "Accounts and sign-up"). UI language: English.
 
 ## First deployment (Vercel + Supabase)
 
@@ -27,13 +27,15 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Single owner, c
    | `SUPABASE_SERVICE_KEY` | secret key, **server only**, read at runtime. Never expose it |
    | `EDO_ALLOWED_EMAILS` | comma-separated allow-list; every route rejects other sessions, an empty list lets nobody in |
    | `EDO_SIGNUP` | optional, `closed` (default) or `open`: see "Accounts and sign-up". Read at runtime |
+   | `RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET` | optional, server only: account e-mails through Resend, see "E-mail with Resend". `EDO_SITE_URL` (optional) fixes the address used in the links |
    | `EDO_SECRET` | at least 32 random characters (`openssl rand -base64 32`). Seals practice questions into tokens; without it practice questions return a clear 503 |
    | `ANTHROPIC_API_KEY` | optional, server only. Open-answer grading, tutor, practice questions, refresher. Unset = AI features show a notice |
    | `EDO_CLAUDE_MODEL` | optional, default `claude-sonnet-5-5` |
    | `EDO_TUTOR_WEB_SEARCH` | optional, `0` turns the tutor's web search and video finding off (on whenever a Claude key is set; billed per search, see "The tutor") |
 
-7. **Deploy**, then verify: `SUPABASE_URL=... SUPABASE_SERVICE_KEY=... EDO_ALLOWED_EMAILS=... edo site check` (the `edo` schema
-   is exposed, the bucket exists, public sign-ups are off, the allow-list is set).
+7. **Deploy**, then verify with `edo site check --env-file <your .env>` (the `edo` schema is exposed, the bucket exists, public
+   sign-ups match `EDO_SIGNUP`, the allow-list is set, and on an open site the Resend variables are set). It needs `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SERVICE_KEY` and `EDO_ALLOWED_EMAILS`.
+   The full numbered path is in [`docs/SELF-HOSTING.md`](../docs/SELF-HOSTING.md).
 8. Sign in at `/login`, open Settings, create an API key, then on your machine: `edo login` (site URL + key), `edo push`.
 
 ### Vercel limits to know
@@ -82,9 +84,10 @@ and cached for a minute. The browser learns one thing only: whether sign-up is o
 allow-list never leaves the server.
 
 **Routes.** `/signup` (open only), `/login`, `/forgot`, `/reset`, `/auth/error`, `/terms`, `/privacy` are public pages; `GET /auth/confirm`
-verifies the link in the Supabase e-mails on the server (`verifyOtp` with `token_hash`, then sets the session cookies) and sends the
+verifies the link in the account e-mails on the server (`verifyOtp` with `token_hash`, then sets the session cookies) and sends the
 visitor to `/` (confirmation) or `/reset` (recovery); its destination never comes from the URL. `POST /api/public/auth/{signup,resend,recover}`
-are rate limited per IP and per address (in memory, per server instance). Auth pages answer with `Cache-Control: no-store` and
+are rate limited per IP and per address (in memory, per server instance). `POST /api/public/auth/email-hook` is called by Supabase only
+(signed; see "E-mail with Resend"). Auth pages answer with `Cache-Control: no-store` and
 `X-Robots-Tag: noindex`. `recover` always gives the same answer, whether the address has an account or not.
 
 **Claude keys.** Settings -> AI stores the account's own key: format check, a free verification call (listing models), then AES-256-GCM
@@ -102,12 +105,9 @@ Every Claude call picks the key per user (`server/utils/claude.ts`, `server/util
      **minimum password length to 12** (and, if you like, leaked-password protection and required character types).
    - *URL Configuration*: **Site URL** = the public address of the site (`https://edo.example.com`). Redirect URLs need no entry for the flow
      below (the links carry the token themselves), but add your address anyway if you use other auth features.
-   - *Email Templates* (the default templates use `{{ .ConfirmationURL }}`, which does not work with server-side sessions; change both):
-     - **Confirm sign up**, body: `<h2>Confirm your e-mail</h2><p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Confirm your e-mail address</a></p>`
-     - **Reset password**, body: `<h2>Reset your password</h2><p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a></p>`
    - Optional but recommended: **Secure password change** (require recent sign-in) under Sign In / Providers.
-3. **E-mail (SMTP)**: Supabase's built-in sender is for testing only (a handful of e-mails per hour, no guarantees). Set a custom SMTP
-   provider under Authentication -> SMTP Settings before inviting anyone, with a sender address on your own domain (SPF/DKIM set up).
+3. **E-mail**: Supabase's built-in sender is for testing only (a handful of e-mails per hour, no guarantees). Follow "E-mail with Resend"
+   below before inviting anyone.
 4. **Abuse protection**: Authentication -> Rate Limits shows the limits Supabase enforces (e-mails per hour, sign-ups and sign-ins per IP);
    check them against your expected traffic. Enable **CAPTCHA protection** (Turnstile or hCaptcha) under Authentication -> Attack Protection
    for a public site. The sign-up form does not have a CAPTCHA widget yet: Supabase rejects sign-ups without a token once it is on, so adding
@@ -118,6 +118,51 @@ Every Claude call picks the key per user (`server/utils/claude.ts`, `server/util
 6. **Environment**: set `EDO_SIGNUP=open`, keep `EDO_ALLOWED_EMAILS` (now the owners), make sure `EDO_SECRET` is set, redeploy.
 7. **Check**: sign up with a spare address, open the e-mail, confirm; sign out; "Forgot password?"; add a (test) Claude key in Settings. Check
    `/signup`, `/login`, `/welcome` render the sign-up links and `/api/app/me` still answers 401 without a session.
+
+### E-mail with Resend
+
+Account e-mails (confirm sign-up, reset password) are written by the site and sent through [Resend](https://resend.com). Supabase does not
+send them: its **Send Email hook** posts each one to `POST /api/public/auth/email-hook`, the site checks the signature, builds the
+message (`server/utils/mailer.ts`; the link goes to `/auth/confirm` with the token hash) and calls Resend's API. No SMTP settings and no
+edited Supabase templates are needed. The hook needs an address Supabase can reach, so this works on a deployed site, not on `localhost`.
+
+1. **Resend**: add and verify your domain (Domains -> Add Domain, then the DNS records it shows), and create an API key (API Keys;
+   "Sending access" is enough). Without a verified domain Resend only delivers to your own address.
+2. **Supabase dashboard -> Authentication -> Hooks -> Send Email hook**: type **HTTPS**, URL `https://<your site>/api/public/auth/email-hook`,
+   generate the secret and copy it (`v1,whsec_...`), enable the hook.
+3. **Environment** (Vercel: Project Settings -> Environment Variables), then redeploy:
+
+   | Variable | |
+   | --- | --- |
+   | `RESEND_API_KEY` | the Resend key, `re_...` |
+   | `EDO_MAIL_FROM` | sender on the verified domain: `edo <no-reply@your-domain.com>` |
+   | `EDO_MAIL_HOOK_SECRET` | the secret from step 2, whole, including `v1,whsec_` |
+   | `EDO_SITE_URL` | optional: the site's public address for the links. Unset = the address the hook was called on |
+
+4. **Try it**: "Forgot password?" on `/login` with your own address. The e-mail should arrive from your sender and its button should open
+   `/reset`. Resend -> Emails shows every message and why one bounced.
+
+When it does not work, the server log says why (lines starting with `[mail]`), and Supabase shows the hook's answer under Logs -> Auth:
+
+| Symptom | Cause |
+| --- | --- |
+| hook answers 503 "E-mail is not configured" | one of the three variables is missing in the running deployment (the log names it); redeploy after setting it |
+| hook answers 401 "Invalid signature" | `EDO_MAIL_HOOK_SECRET` is not the secret of this hook (regenerated, or copied without the prefix), or the server clock is off by more than five minutes |
+| hook answers 502, log `Resend answered 403 ...` | the domain in `EDO_MAIL_FROM` is not verified in Resend, or the key belongs to another domain |
+| hook answers 502, log `Resend answered 401 ...` | wrong or revoked `RESEND_API_KEY` |
+| sign-up says "Could not create the account right now" | the hook failed; Supabase refuses the sign-up when the e-mail cannot be sent. See the rows above |
+| no e-mail, no hook call in the logs | the hook is not enabled, or its URL is not this site |
+
+The hook is public by necessity and authenticated by its signature alone (Standard Webhooks: HMAC-SHA256 over id, timestamp and raw
+body, five-minute window; nothing in the body is read before it verifies). A retry by Supabase reuses the webhook id as Resend's
+idempotency key, so nobody gets the same e-mail twice. Addresses and tokens are never logged.
+
+**Without Resend** (the three variables unset, hook off) Supabase sends the e-mails itself. Then set a custom SMTP server under
+Authentication -> Emails -> SMTP Settings and change two templates, because the default `{{ .ConfirmationURL }}` does not work with
+server-side sessions:
+
+- **Confirm sign up**: `<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Confirm your e-mail address</a>`
+- **Reset password**: `<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a>`
 
 To go back to a closed site: unset `EDO_SIGNUP` (or `closed`) and redeploy. Existing accounts stay in Supabase but can no longer sign in
 unless they are on the list; switch **Allow new users to sign up** off in the dashboard again.
@@ -202,7 +247,8 @@ without activity yet does not break it until the day is over. `GET /api/app/outl
 
 ## Notes
 
-- Every route except `/login` needs a session; `server/middleware/auth.ts` enforces this (and the allow-list) before any
+- Every route needs a session except the public pages (`/welcome`, `/login`, `/guide`, `/terms`, `/privacy`, `/forgot`, `/reset`,
+  `/auth/*`, `/signup` when open) and `/api/public/*`; `server/middleware/auth.ts` enforces this (and the access rule) before any
   handler runs, and authenticates `/api/v1/*` by API key. Keys are stored as sha256 only.
 - `bun test` verifies the migrations against PGlite with a small stub of Supabase's `auth`/`storage` schemas and roles, starting from the state `edo site setup` leaves (`edo` schema and `edo.schema_migrations`). It is
   not a substitute for running the migration on a real project once.

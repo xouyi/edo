@@ -48,12 +48,9 @@ Files that appear (locations come from [`skills/manifest.json`](skills/manifest.
 | `.claude/skills/edo-*/` and `CLAUDE.md` block | Claude Code |
 | `.agents/skills/edo-*/` and `AGENTS.md` block | Codex and Antigravity |
 
-Connect to the user's site, only if the user gives you the site URL and an API key (Settings > API keys on their site):
-
-```bash
-edo login --site https://their-site.example --key "$EDO_API_KEY"
-# or, with no file written, export EDO_SITE and EDO_API_KEY in the environment for the commands
-```
+Connect to the user's site, only if the user gives you the site URL and an API key (Settings > API keys on their site). Prefer the
+environment: with `EDO_SITE` and `EDO_API_KEY` exported, every command works and nothing is written to disk. Otherwise ask the user to run
+`edo login` themselves (it prompts for the site and the key, hidden). `edo login --site <url> --key <key>` also works, but the key lands in shell history.
 
 Verify:
 
@@ -119,7 +116,7 @@ Read [`docs/SPEC.md`](docs/SPEC.md) first for how the parts fit together. When i
 ```bash
 bun install && (cd site && bun install)      # once
 
-bun test packages cli                        # format + CLI tests (also exercised: the built dist/edo.js)
+bun run test                                  # format + CLI tests (also exercised: the built dist/edo.js)
 bunx tsc -p cli/tsconfig.json                # CLI typecheck (bun run typecheck does every workspace)
 (cd site && bun test)                        # site tests (PGlite migrations, server utils; no network)
 (cd site && bun run typecheck)               # nuxt typecheck

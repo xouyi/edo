@@ -8,6 +8,9 @@ const title = computed(() => (notFound.value ? 'Not found' : 'Something went wro
 // Never show a stack or server detail: only what the page itself said on purpose.
 const message = computed(() => (notFound.value ? props.error.statusMessage || 'This page does not exist.' : 'Reload the page. If it keeps happening, check the server log.'))
 useHead({ title: computed(() => `${title.value} · edo`), meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
+// A signed-out visitor (for example on /signup when sign-up is closed) has no Today: "/" sends them to the overview.
+const user = useSupabaseUser()
+const homeLabel = computed(() => (user.value ? 'Back to Today' : 'Back to the overview'))
 const home = () => clearError({ redirect: '/' })
 </script>
 
@@ -20,7 +23,7 @@ const home = () => clearError({ redirect: '/' })
         <ElfEmptyDescription>{{ message }}</ElfEmptyDescription>
       </ElfEmptyHeader>
       <div class="flex flex-col gap-2 sm:flex-row">
-        <ElfButton class="min-h-11" @click="home">Back to Today</ElfButton>
+        <ElfButton class="min-h-11" @click="home">{{ homeLabel }}</ElfButton>
         <ElfButton v-if="!notFound" variant="outline" class="min-h-11" @click="() => reloadNuxtApp()">Reload</ElfButton>
       </div>
     </ElfEmpty>

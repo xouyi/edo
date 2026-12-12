@@ -246,7 +246,7 @@ const empty = computed(() => !chat.messages.value.length)
       <AiNotice v-if="off" />
 
       <div v-if="!empty" class="flex items-center justify-between gap-2">
-        <p class="min-w-0 truncate text-xs text-muted-foreground">Uses this lesson{{ data?.webSearch ? ', your other lessons and the web' : ' and your other lessons' }}</p>
+        <p class="min-w-0 text-xs leading-snug text-muted-foreground">Uses this lesson{{ data?.webSearch ? ', your other lessons and the web' : ' and your other lessons' }}</p>
         <ElfAlertDialog v-model:open="clearOpen">
           <ElfAlertDialogTrigger as-child>
             <ElfButton variant="ghost" size="sm" class="-mr-2 min-h-11 shrink-0 text-muted-foreground" :disabled="chat.sending.value"><Trash2 />Clear chat</ElfButton>

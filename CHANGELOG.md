@@ -17,7 +17,16 @@ What exists:
 - **Lesson format** (`packages/format`): zod schemas, parsers, content hash, secret scan rules.
 - **Site** (`site/`): Nuxt 4 + Supabase. Daily queue, lesson versions, videos, sandboxed interactive pages, quizzes with
   spaced repetition, a tutor agent with tools, feedback loop to the coding agent, API keys for the CLI, fixture mode for
-  design work without Supabase. Single owner, closed system (allow-list).
-- **Database**: three migrations in the `edo` schema (`init`, `review_scheduling`, `tutor_agent`), applied by `edo site setup`.
+  design work without Supabase.
+- **Accounts**: closed by default (allow-list, no sign-up page). `EDO_SIGNUP=open` adds a hidden sign-up page at `/signup` with
+  required e-mail confirmation, password reset (`/forgot`, `/reset`), and placeholder `/terms` and `/privacy` pages that the host
+  must write. With open sign-up, `EDO_ALLOWED_EMAILS` names the owners, and every other account adds its own Claude API key in
+  Settings (stored encrypted with `EDO_SECRET`); the server's `ANTHROPIC_API_KEY` serves owners only.
+- **Account e-mails through Resend**: confirmation and password-reset e-mails are sent by the site through Resend, called from
+  Supabase's Send Email hook (`RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET`, optional `EDO_SITE_URL`).
+- **Tutor**: web search and YouTube video finding (verified against YouTube's oEmbed endpoint), on whenever a Claude key is set;
+  `EDO_TUTOR_WEB_SEARCH=0` turns them off.
+- **Database**: four migrations in the `edo` schema (`init`, `review_scheduling`, `tutor_agent`, `accounts`), applied by
+  `edo site setup`.
 - **Docs**: README, `docs/SELF-HOSTING.md`, `docs/SPEC.md`, `docs/RELEASING.md`, `AGENTS.md`, `llms.txt`.
 - **CI**: tests, typechecks, CLI build and a packed-binary smoke test on every push and pull request.

@@ -90,7 +90,6 @@ watch(active, async (a) => { if (a) { playing = false; await nextTick(); frame.v
         :title="`${title} (YouTube video)`"
         class="absolute inset-0 size-full border-0"
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-        allowfullscreen
         referrerpolicy="strict-origin-when-cross-origin"
         @load="listen"
       />

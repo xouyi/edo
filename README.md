@@ -52,7 +52,7 @@ A Supabase project, one command to set up the database, optionally Vercel. The c
 key and what to do when something fails, is [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md). In short:
 
 ```bash
-cp site/.env.example site/.env                          # fill it in (the guide explains every variable)
+cp site/.env.example site/.env                          # fill it in; add EDO_DATABASE_URL too (the guide explains every variable)
 edo site setup --env-file site/.env                     # applies the migrations, creates the edo schema, exposes it
 edo site user add you@example.com --env-file site/.env  # your login; the password is typed at a hidden prompt
 edo site check --env-file site/.env                     # read-only diagnosis
@@ -101,13 +101,13 @@ Every command accepts `--json` and `--help`. Exit codes: 0 ok, 1 failure, 2 usag
 | `edo update` | Re-installs the skills from the CLI's bundled version |
 | `edo login` | Stores the site URL and API key (in `~/.config/edo/config.json`, mode 0600) |
 | `edo new <slug>` | Scaffolds a lesson from the template |
-| `edo validate [slug...]` | Schema, file references, secret scan, live YouTube check |
+| `edo validate [slug...]` | Schema, file references, secret scan, live YouTube check (`--offline` skips it) |
 | `edo status` | Local lessons against pushed state and the site: changed, unpushed, open feedback |
 | `edo push [slug...]` | Validates, then uploads every lesson whose content hash differs. `--message` records what changed, `--dry-run` uploads nothing, `--offline` skips the YouTube check |
 | `edo pull` | Writes open feedback into `.edo/feedback/` |
 | `edo feedback resolve <id>...` | Marks feedback as handled on the site |
 | `edo video check <url>...` | Checks that YouTube videos exist and prints title and channel |
-| `edo site setup` | Site owner: applies the database migrations and exposes the schema (`--dry-run`) |
+| `edo site setup` | Site owner: applies the database migrations and exposes the schema (`--dry-run`, `--skip-expose`) |
 | `edo site user add <email>` | Site owner: creates the owner's login |
 | `edo site check` | Site owner: diagnoses the Supabase project and site configuration |
 
@@ -145,17 +145,17 @@ A lesson takes at most 20 minutes; longer topics become several ordered lessons.
 
 ## Accounts
 
-
 - `EDO_SIGNUP=closed` (the default): only e-mails in `EDO_ALLOWED_EMAILS` can use the site; there is no sign-up page. You create each login with `edo site user add`.
-- `EDO_SIGNUP=open`: anyone can create an account at `/signup`, with e-mail confirmation required (needs SMTP and redirect URLs configured in Supabase). Password reset exists. `/terms` and `/privacy` are placeholder pages the host must write.
+- `EDO_SIGNUP=open`: anyone can create an account at `/signup`, with e-mail confirmation required (account e-mails are sent through Resend). Password reset exists. `/terms` and `/privacy` are placeholder pages the host must write.
 - Claude features use the server's `ANTHROPIC_API_KEY` only for the owner e-mails in `EDO_ALLOWED_EMAILS`. Every other user adds their own Claude API key in Settings, stored encrypted with `EDO_SECRET`.
 
 Details and Supabase settings: [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md#accounts).
 
 ## Security
 
-- The site is private. Every route except `/welcome`, `/login` and `/guide` (static text, no data) requires a session, and
-  in the default closed mode the server checks the signed-in email against an allow-list on every request. There is no sign-up page.
+- The site is private. Every route requires a session except the public pages (the landing page `/welcome`, `/login`, `/guide`, the
+  password-reset and auth pages, `/terms`, `/privacy`; static text or auth forms, no data), and in the default closed mode the server
+  checks the signed-in email against an allow-list on every request. There is no sign-up page unless you set `EDO_SIGNUP=open`.
 - All tables live in a dedicated `edo` schema with row-level security. Nothing is granted to the anonymous role.
 - API keys for the CLI are shown once and stored only as a SHA-256 hash with a short prefix.
 - Before a lesson leaves your machine, `edo validate` and `edo push` scan it for credentials (private key blocks, common
@@ -171,7 +171,7 @@ skills/            lesson-writing skills and the agent manifest
 packages/format/   lesson format: zod schemas, parsers, content hash
 site/              the Nuxt app
 supabase/          SQL migrations for the site's database
-docs/               SPEC.md (how the parts fit), SELF-HOSTING.md, RELEASING.md
+docs/              SPEC.md (how the parts fit), SELF-HOSTING.md, RELEASING.md
 AGENTS.md          instructions for AI coding agents; CLAUDE.md points to it
 ```
 

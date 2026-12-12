@@ -365,6 +365,25 @@ describe('site check', () => {
     for (const r of [s, b, m, a]) noSecrets(r)
   })
 
+  test('EDO_SIGNUP=open turns the sign-up check around and requires the mail settings', async () => {
+    const mail = { RESEND_API_KEY: 're_0123456789abcdefSECRET', EDO_MAIL_FROM: 'edo <no-reply@example.com>', EDO_MAIL_HOOK_SECRET: 'v1,whsec_MDEyMzQ1Njc4OWFiY2RlZg==' }
+    const good = await runCheck({ ...OK, disableSignup: false }, { EDO_SIGNUP: 'open', ...mail })
+    expect(good.code).toBe(0)
+    expect(good.out).toContain('sign-ups enabled')
+    expect(good.out).not.toContain('FAIL')
+    expect(good.out + good.err).not.toContain(mail.RESEND_API_KEY)
+    expect(good.out + good.err).not.toContain(mail.EDO_MAIL_HOOK_SECRET)
+    const refused = await runCheck(OK, { EDO_SIGNUP: 'open', ...mail })
+    expect(refused.code).toBe(1)
+    expect(refused.out).toContain('turn on "Allow new users to sign up"')
+    const noMail = await runCheck({ ...OK, disableSignup: false }, { EDO_SIGNUP: 'open' })
+    expect(noMail.code).toBe(1)
+    expect(noMail.out).toContain('RESEND_API_KEY, EDO_MAIL_FROM, EDO_MAIL_HOOK_SECRET not set')
+    const half = await runCheck(OK, { RESEND_API_KEY: mail.RESEND_API_KEY })
+    expect(half.code).toBe(1)
+    expect(half.out).toContain('EDO_MAIL_FROM, EDO_MAIL_HOOK_SECRET not set')
+  })
+
   test('missing optional keys only warn; --json lists the checks; an unreachable project fails', async () => {
     const r = await runCheck(OK, { ANTHROPIC_API_KEY: '', EDO_SECRET: '' })
     expect(r.code).toBe(0)

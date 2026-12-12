@@ -11,7 +11,7 @@ Only the owner of the `@xouyi` npm scope does this. Nothing here runs in CI; pub
 - `cli/migrations/`: a copy of `supabase/migrations/*.sql`,
 - `cli/LICENSE`: a copy of the root `LICENSE`.
 
-All three are git-ignored build output; `package.json` `files` puts them in the tarball. `prepack` runs the build, so
+All of these are git-ignored build output; `package.json` `files` puts them in the tarball. `prepack` runs the build, so
 `npm publish` and `npm pack` always build first. The CLI needs Bun at runtime (`engines.bun`); the package says so in its README.
 
 ## One-time setup

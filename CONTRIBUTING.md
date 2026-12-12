@@ -19,7 +19,7 @@ Run the CLI from source: `bun cli/src/index.ts --help`.
 
 | Part | Tests | Typecheck |
 | --- | --- | --- |
-| `packages/format`, `cli` | `bun test packages cli` | `bunx tsc -p cli/tsconfig.json` (or `bun run typecheck` for all workspaces) |
+| `packages/format`, `cli` | `bun run test` | `bunx tsc -p cli/tsconfig.json` (or `bun run typecheck` for all workspaces) |
 | `site` | `cd site && bun test` | `cd site && bun run typecheck` |
 | CLI package | `bun run build:cli && bun run smoke:cli` (packs, installs the tarball into an empty project, runs it) | |
 

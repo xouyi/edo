@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 // Sign-up goes through the server (not straight from the browser) so that closed mode can refuse it, the rate limits
 // apply, and the password rule is checked in one place. Supabase still does the real work: it stores the account and sends
-// the confirmation e-mail (template: see README, "Accounts and sign-up").
+// the confirmation e-mail (through the Send Email hook and Resend: see README, "E-mail with Resend").
 const perIp = createRateLimiter(8, 60 * 60_000)
 const perEmail = createRateLimiter(4, 60 * 60_000)
 const body = z.object({ email: z.string(), password: z.string(), agree: z.literal(true) })

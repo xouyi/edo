@@ -4,7 +4,7 @@ edo turns "I let the AI do it but did not really understand it" into short lesso
 them on a private site that is comfortable to read on a phone. One hour a day on the site
 replaces reading markdown files in a code editor.
 
-This document is the contract between the four parts of the repo. `packages/format` is the
+This document is the contract between the parts of the repo. `packages/format` is the
 executable form of sections 2 and 5: when this text and the zod schemas disagree, the schemas win.
 
 ## 1. Parts
@@ -15,7 +15,7 @@ executable form of sections 2 and 5: when this text and the zod schemas disagree
 | `cli/`             | `edo` command (Bun + TypeScript), published as `@xouyi/edo`. Scaffolds `.edo/`, validates, pushes, administers the site's database. Needs Bun at runtime. |
 | `skills/`          | Agent skills that write lessons, plus the manifest that says where each coding agent wants them. |
 | `site/`            | Nuxt 4 + ElfUI + Supabase. Reading, video, quiz, spaced repetition, chat.  |
-| `supabase/`        | SQL migrations for the site's database (three so far; `edo site setup` applies them). |
+| `supabase/`        | SQL migrations for the site's database (four so far; `edo site setup` applies them). |
 
 Flow: a coding agent (Claude Code, Codex, Antigravity) follows a skill and writes a lesson into
 `.edo/lessons/` → `edo push` validates it and uploads it → the site stores it as a new version →
@@ -168,7 +168,8 @@ The server:
 
 ## 6. Site
 
-- Private. Supabase Auth with e-mail + password. Every route except `/welcome`, `/login` and `/guide` (static text) requires a
+- Private. Supabase Auth with e-mail + password. Every route except the public pages (`/welcome`, `/login`, `/guide`, `/terms`,
+  `/privacy`, `/forgot`, `/reset`, `/auth/*`, and `/signup` when open; static text or auth forms) and `/api/public/*` requires a
   session; `server/middleware/auth.ts` enforces this before any handler, and authenticates `/api/v1/*` by API key.
 - Accounts: see "Accounts" below.
 - API keys: created and revoked in Settings. Shown once, stored as a sha256 hash plus a short
@@ -181,7 +182,7 @@ The server:
   it can search and read the user's other lessons, save a note or request a new lesson (both written to `feedback`, so `edo pull`
   delivers them to the coding agent), and show one practice question (sealed with `EDO_SECRET`). Messages can quote lesson passages
   and carry up to four images (stored in the private `edo-assets` bucket under `<user>/chat/`). Answers stream as NDJSON events.
-  Optional Anthropic web search with `EDO_TUTOR_WEB_SEARCH=1`. Details: `site/README.md`.
+  Anthropic web search and YouTube video finding are on whenever a Claude key is set; `EDO_TUTOR_WEB_SEARCH=0` turns them off. Details: `site/README.md`.
 - Lesson HTML pages and markdown are untrusted input: markdown is sanitised, HTML pages render in
   `<iframe sandbox="allow-scripts">` without `allow-same-origin`.
 - Fixture mode: with `EDO_FIXTURE=1` in a dev server (never in a production build) the site acts as one sample user over in-memory
@@ -199,7 +200,10 @@ The server:
   server middleware, by session resolution and by the API-key path. An unknown mode is `closed`; an
   unconfirmed e-mail is denied in both modes; confirmation and existence of the account are checked with the
   service role (cached for a minute). The browser learns only whether sign-up is open.
-- E-mail confirmation is required. Links in the Supabase e-mails go to `/auth/confirm`, which verifies the
+- Account e-mails are written by the site and sent through Resend: Supabase's Send Email hook posts each one to
+  `POST /api/public/auth/email-hook` (signature checked, Standard Webhooks), configured with `RESEND_API_KEY`,
+  `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET`. Without them Supabase's own sender and templates are used.
+- E-mail confirmation is required. Links in the e-mails go to `/auth/confirm`, which verifies the
   token on the server (`verifyOtp`, token-hash flow) and sets the session. Password reset: `/forgot` (always
   the same answer), `/reset`; change password and "sign out everywhere" are in Settings. Passwords have a
   minimum of 12 characters. `/terms` and `/privacy` are placeholders the operator must write.
@@ -225,7 +229,7 @@ in name order, one transaction per file, and are never edited after being applie
 Data model (see `supabase/migrations`): `api_keys`, `projects`, `lessons`, `lesson_versions`
 (frontmatter, body, quiz, files, content hash, version number), `progress`, `feedback`,
 `quiz_cards` (one per question: due date, interval, ease, repetitions), `quiz_reviews`,
-`chat_messages`.
+`chat_messages`, `user_ai_keys` (each account's own encrypted Claude key).
 
 ## 7. Distribution
 
