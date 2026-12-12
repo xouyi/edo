@@ -54,13 +54,13 @@ const practiceFn = (q: QuizQuestion, answer: unknown, selfGrade?: string) =>
         <AiNotice v-if="!data.ai" />
         <template v-else-if="!practice.length">
           <p class="text-sm text-muted-foreground">3 new questions about this lesson. Practice only: they are not added to your review schedule.</p>
-          <ElfButton variant="outline" class="self-start" :loading="generating" @click="generate"><Sparkles />Give me new questions</ElfButton>
+          <ElfButton variant="outline" class="min-h-11 self-start" :loading="generating" @click="generate"><Sparkles />Give me new questions</ElfButton>
         </template>
         <template v-else>
           <p class="text-sm text-muted-foreground">Practice questions are not saved and do not affect your review schedule.</p>
           <QuizRunner :questions="practice" :answer-fn="practiceFn">
             <template #done>
-              <ElfButton variant="outline" class="self-start" :loading="generating" @click="generate"><Sparkles />Generate new questions</ElfButton>
+              <ElfButton variant="outline" class="min-h-11 self-start" :loading="generating" @click="generate"><Sparkles />Generate new questions</ElfButton>
             </template>
           </QuizRunner>
         </template>

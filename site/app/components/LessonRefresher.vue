@@ -19,12 +19,12 @@ async function load() {
 
 <template>
   <div class="flex flex-col gap-3">
-    <ElfButton v-if="!summary" variant="outline" size="sm" class="self-start" :loading="busy" @click="load"><Sparkles />Remind me what this lesson said</ElfButton>
+    <ElfButton v-if="!summary" variant="outline" size="sm" class="min-h-11 self-start" :loading="busy" @click="load"><Sparkles />Remind me what this lesson said</ElfButton>
     <ElfCard v-else>
       <ElfCardHeader><ElfCardTitle class="text-base">Quick refresher</ElfCardTitle></ElfCardHeader>
       <ElfCardContent class="text-sm">
         <ClientOnly><ElfMarkdown :source="summary" /></ClientOnly>
-        <ElfButton variant="ghost" size="sm" class="mt-2" @click="summary = ''">Close</ElfButton>
+        <ElfButton variant="ghost" size="sm" class="mt-2 min-h-11" @click="summary = ''">Close</ElfButton>
       </ElfCardContent>
     </ElfCard>
   </div>

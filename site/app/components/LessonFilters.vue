@@ -37,9 +37,9 @@ function reset() {
     </div>
     <div v-if="tags.length" class="no-scrollbar -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
       <ElfToggleGroup type="single" variant="outline" size="sm" aria-label="Tag" class="w-max" :model-value="tag" @update:model-value="(v) => (tag = (v as string) || '')">
-        <ElfToggleGroupItem v-for="t in tags" :key="t" :value="t" class="min-h-9">{{ t }}</ElfToggleGroupItem>
+        <ElfToggleGroupItem v-for="t in tags" :key="t" :value="t" class="min-h-11 md:min-h-9">{{ t }}</ElfToggleGroupItem>
       </ElfToggleGroup>
     </div>
-    <ElfButton v-if="active" variant="ghost" size="sm" class="self-start" @click="reset"><X />Clear filters</ElfButton>
+    <ElfButton v-if="active" variant="ghost" size="sm" class="min-h-11 self-start md:min-h-8" @click="reset"><X />Clear filters</ElfButton>
   </div>
 </template>

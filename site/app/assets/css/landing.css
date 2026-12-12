@@ -44,6 +44,11 @@
   background: var(--elf-background);
   border: 1px solid var(--elf-border);
 }
+/* Wide screens: a slightly larger phone gives the hero's right column the weight of the headline. */
+@media (min-width: 1280px) {
+  .lp-phone { width: min(100%, 22rem); }
+  .lp-screen { height: 37rem; }
+}
 .lp-screen-fade {
   position: absolute;
   inset: auto 0 0 0;

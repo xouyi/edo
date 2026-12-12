@@ -120,7 +120,7 @@ async function clearChat() {
         <p class="text-sm text-muted-foreground">Chat about this lesson</p>
         <ElfAlertDialog v-model:open="clearOpen">
           <ElfAlertDialogTrigger as-child>
-            <ElfButton variant="ghost" size="sm" :disabled="sending"><Trash2 />Clear chat</ElfButton>
+            <ElfButton variant="ghost" size="sm" class="min-h-11" :disabled="sending"><Trash2 />Clear chat</ElfButton>
           </ElfAlertDialogTrigger>
           <ElfAlertDialogContent>
             <ElfAlertDialogHeader>
@@ -163,7 +163,7 @@ async function clearChat() {
       <form class="flex flex-col gap-2" @submit.prevent="send">
         <div v-if="quote" class="flex items-start gap-2 rounded-lg border bg-muted/40 p-2 text-sm">
           <blockquote class="line-clamp-3 min-w-0 flex-1 border-l-2 pl-2 text-muted-foreground">{{ quote }}</blockquote>
-          <ElfButton type="button" variant="ghost" size="icon" aria-label="Remove selected text" @click="quote = ''"><X /></ElfButton>
+          <ElfButton type="button" variant="ghost" size="icon" class="size-11 shrink-0" aria-label="Remove selected text" @click="quote = ''"><X /></ElfButton>
         </div>
         <ElfLabel for="chat-input" class="sr-only">Your question</ElfLabel>
         <ElfTextarea
@@ -179,7 +179,7 @@ async function clearChat() {
         />
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs text-muted-foreground">{{ text.length }} / {{ MAX }}</span>
-          <ElfButton type="submit" :loading="sending" :disabled="!canSend || data?.ai === false"><SendHorizontal />Send</ElfButton>
+          <ElfButton type="submit" class="min-h-11 min-w-24" :loading="sending" :disabled="!canSend || data?.ai === false"><SendHorizontal />Send</ElfButton>
         </div>
       </form>
     </template>

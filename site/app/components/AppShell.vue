@@ -8,9 +8,18 @@ const { setOpenMobile, setOpen } = useSidebar()
 const { theme, themes, setTheme } = useElfTheme<string>()
 const nextTheme = () => setTheme(themes[(themes.indexOf(theme.value) + 1) % themes.length] ?? theme.value)
 const { summary, refresh: refreshReview } = useReviewSummary()
-const { chrome, reset: resetChrome } = useChrome()
+const { chrome } = useChrome()
 const viewport = useViewportWatcher()
 const devBanner = useState<string | null>('edo-dev-banner', () => null)
+
+// Decide the sidebar's final state before the first paint (see main.css, "sidebar: first paint on tablets"): same rule as onMounted below.
+useHead({
+  script: [{
+    key: 'edo-sidebar-init',
+    tagPriority: 'critical',
+    innerHTML: "try{var w=innerWidth,s=localStorage.getItem('edo-sidebar');if(w>=768&&!(s==='true'||(s!=='false'&&w>=1280)))document.documentElement.setAttribute('data-sb','icon')}catch(e){}",
+  }],
+})
 
 const nav = [
   { to: '/', label: 'Today', icon: BookOpen, match: (p: string) => p === '/' },
@@ -47,8 +56,10 @@ nuxtApp.hook('page:finish', () => {
   void el.offsetWidth
   el.classList.add('page-in')
 })
+// Not a full reset: the shell's route can switch only after the new page has mounted and set its own chrome (the reader does);
+// pages that take over the chrome give it back when they unmount.
 watch(() => route.path, () => {
-  resetChrome()
+  chrome.value.hidden = false
   lastY = 0
   void refreshReview()
 })
@@ -71,12 +82,22 @@ function onKey(e: KeyboardEvent) {
     else void openPalette()
   }
 }
-function go(to: string) {
+async function go(to: string) {
   palette.value = false
-  void navigateTo(to)
+  await navigateTo(to)
+  // The element that had focus (a button or nothing) is gone or unrelated: start at the new page, not at the top of the document.
+  await nextTick()
+  main.value?.focus({ preventScroll: true })
+}
+
+// Entrance animations are armed only while the page is visible and motion is allowed (see main.css, .motion-ok).
+function armMotion() {
+  document.documentElement.classList.toggle('motion-ok', document.visibilityState === 'visible' && !matchMedia('(prefers-reduced-motion: reduce)').matches)
 }
 
 onMounted(() => {
+  armMotion()
+  document.addEventListener('visibilitychange', armMotion)
   void refreshReview()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKey)
@@ -85,10 +106,13 @@ onMounted(() => {
   try {
     if (localStorage.getItem('edo-sidebar') === null) setOpen(window.innerWidth >= 1280)
   } catch { /* storage blocked: keep the provider default */ }
+  // The sidebar component now draws the final state itself: drop the pre-paint override once that has rendered.
+  void nextTick(() => setTimeout(() => document.documentElement.removeAttribute('data-sb'), 0))
 })
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKey)
+  document.removeEventListener('visibilitychange', armMotion)
 })
 
 async function signOut() {
@@ -177,12 +201,16 @@ async function signOut() {
               <p v-if="chrome.sub" class="truncate text-xs leading-tight text-muted-foreground" aria-live="off">{{ chrome.sub }}</p>
             </template>
             <template v-else>
-              <NuxtLink to="/" class="md:hidden"><EdoLogo wordmark :size="22" class="text-primary [&>span:last-child]:text-foreground" /></NuxtLink>
+              <NuxtLink to="/" class="inline-flex min-h-11 items-center md:hidden" aria-label="edo, Today"><EdoLogo wordmark :size="22" class="text-primary [&>span:last-child]:text-foreground" /></NuxtLink>
               <p class="hidden truncate text-sm font-medium text-muted-foreground md:block">{{ current?.label }}</p>
             </template>
           </div>
           <ElfButton v-if="chrome.reader" variant="ghost" size="icon" class="size-11 shrink-0" aria-label="Reading settings" @click="chrome.settingsOpen = true">
             <ALargeSmall class="size-6" />
+          </ElfButton>
+          <!-- Touch and small screens: a visible search trigger (the keyboard shortcut and the wide button are for large screens). -->
+          <ElfButton v-if="!chrome.reader || viewport !== 'phone'" variant="ghost" size="icon" class="size-11 shrink-0 lg:hidden" aria-label="Search lessons and pages" @click="openPalette">
+            <Search class="size-5" />
           </ElfButton>
           <ElfButton variant="ghost" size="sm" class="hidden h-9 gap-2 text-muted-foreground lg:inline-flex" aria-label="Search lessons and pages" @click="openPalette">
             <Search class="size-4" /><span>Search</span><ElfKbd>{{ mac ? '⌘K' : 'Ctrl K' }}</ElfKbd>
@@ -193,7 +221,8 @@ async function signOut() {
 
     <main
       ref="main"
-      class="mx-auto w-full px-4 pt-4 md:px-8 md:pb-10"
+      tabindex="-1"
+      class="mx-auto w-full outline-none px-4 pt-4 md:px-8 md:pb-10"
       :class="[chrome.wide ? 'max-w-[92rem]' : 'max-w-6xl', chrome.reader ? 'pb-28' : chrome.immersive ? 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]']"
     >
       <slot />

@@ -9,7 +9,8 @@ let cached: { key: string; client: Anthropic } | undefined
 /** Key and model come from the server environment only; runtimeConfig here is private (never `public`). */
 export function claudeSetup(): { client: ClaudeClient; model: string } | null {
   // Dev only (removed from production builds): canned answers for `EDO_FIXTURE=1 bun run dev`.
-  if (import.meta.dev && process.env.EDO_FIXTURE === '1') return (globalThis as unknown as { __edoFixtureApi: { claude(): { client: ClaudeClient; model: string } } }).__edoFixtureApi.claude()
+  // With EDO_FIXTURE_NO_AI=1 as well, the site behaves as if no API key were set (the notice and the self-grading fallback can be seen).
+  if (import.meta.dev && process.env.EDO_FIXTURE === '1') return process.env.EDO_FIXTURE_NO_AI === '1' ? null : (globalThis as unknown as { __edoFixtureApi: { claude(): { client: ClaudeClient; model: string } } }).__edoFixtureApi.claude()
   const cfg = useRuntimeConfig()
   const key = (process.env.ANTHROPIC_API_KEY || cfg.anthropicApiKey || '').trim()
   if (!key) return null

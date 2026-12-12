@@ -69,7 +69,7 @@ The server then acts as one signed-in sample user ("sample@edo.test") and every 
 in-memory data set (`dev/fixture/`): one project, six lessons in varied states (unread, in progress, done, done with a newer
 version, open feedback), quizzes of all three question types, due review cards and review history, an SVG asset, an
 interactive HTML page and videos. The AI features answer with canned, streamed text. A "Fixture data" tab at the top of the
-screen shows the mode is on. Changes (progress, feedback, answers) live in memory until the dev server restarts.
+screen shows the mode is on. Add `EDO_FIXTURE_NO_AI=1` to see the site as if no API key were set (the AI notice and the self-grading fallback for open questions). Changes (progress, feedback, answers) live in memory until the dev server restarts.
 
 - Active only when **both** `import.meta.dev` is true and `EDO_FIXTURE=1` is set in the dev server's environment. Every
   reference sits behind `import.meta.dev`, a build-time constant, so a production build contains none of the fixture code.

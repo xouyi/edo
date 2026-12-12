@@ -33,6 +33,12 @@ const agents = [
   { name: 'Antigravity', where: '.agents/skills and AGENTS.md' },
 ]
 
+const glance = [
+  { title: 'Plain markdown in your repo', text: 'Lessons live in .edo/lessons/ next to your code. Delete the site and you still have them.' },
+  { title: 'Works with your agent', text: 'Claude Code, Codex and Antigravity get the skills they need from one command.' },
+  { title: 'Private, self-hosted', text: 'One owner, no sign-up. Nothing is readable without signing in.' },
+]
+
 const yours = [
   { icon: FolderGit2, title: 'Lessons live in your repo', text: 'They are plain markdown in .edo/lessons/, next to your code. Delete the site and you still have them.' },
   { icon: Lock, title: 'The site is yours and private', text: 'You host it. One owner, no sign-up, nothing readable without signing in.' },
@@ -46,10 +52,10 @@ const yours = [
     <div class="lp-glow" aria-hidden="true" />
 
     <!-- Hero -->
-    <section class="grid grid-cols-1 items-center gap-12 pb-20 pt-6 md:grid-cols-2 md:gap-10 md:pb-28 md:pt-12 lg:gap-20" aria-labelledby="hero-h">
+    <section class="grid grid-cols-1 items-center gap-12 pb-20 pt-6 md:grid-cols-2 md:gap-10 md:pb-16 md:pt-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-x-16 lg:gap-y-14 xl:pb-20" aria-labelledby="hero-h">
       <div class="flex flex-col items-start gap-6">
         <p class="rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">For people who build with AI coding agents</p>
-        <h1 id="hero-h" class="text-balance text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
+        <h1 id="hero-h" class="text-balance text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl xl:text-7xl">
           You shipped it with an agent. Now understand it.
         </h1>
         <p class="max-w-prose text-lg leading-relaxed text-muted-foreground text-pretty">
@@ -65,13 +71,20 @@ const yours = [
           </ElfButton>
         </div>
       </div>
-      <div class="flex justify-center md:justify-end">
+      <div class="flex justify-center md:justify-end lg:row-span-1">
         <LandingPhone />
       </div>
+      <!-- Wide screens only: the facts that matter, under the hero, so the phone is not the only thing with weight. -->
+      <ul class="hidden border-t pt-8 lg:col-span-2 lg:grid lg:grid-cols-3 lg:gap-10" aria-label="At a glance">
+        <li v-for="f in glance" :key="f.title" class="flex flex-col gap-1">
+          <p class="font-semibold">{{ f.title }}</p>
+          <p class="text-sm leading-relaxed text-muted-foreground">{{ f.text }}</p>
+        </li>
+      </ul>
     </section>
 
     <!-- The loop -->
-    <section class="border-t pb-20 pt-16 md:pb-28 md:pt-24" aria-labelledby="loop-h">
+    <section class="border-t pb-20 pt-16 md:pb-16 md:pt-16 xl:pb-20 xl:pt-20" aria-labelledby="loop-h">
       <LandingReveal class="mb-10 flex max-w-2xl flex-col gap-3 md:mb-14">
         <p class="text-sm font-medium text-primary">The loop</p>
         <h2 id="loop-h" class="text-balance text-3xl font-semibold tracking-tight md:text-4xl">The gap closes because feedback goes back to the agent.</h2>
@@ -83,13 +96,13 @@ const yours = [
     </section>
 
     <!-- Features -->
-    <section class="border-t pb-20 pt-16 md:pb-28 md:pt-24" aria-labelledby="features-h">
+    <section class="border-t pb-20 pt-16 md:pb-16 md:pt-16 xl:pb-20 xl:pt-20" aria-labelledby="features-h">
       <h2 id="features-h" class="sr-only">What it does</h2>
       <LandingFeatures />
     </section>
 
     <!-- Agents -->
-    <section class="border-t pb-20 pt-16 md:pb-28 md:pt-24" aria-labelledby="agents-h">
+    <section class="border-t pb-20 pt-16 md:pb-16 md:pt-16 xl:pb-20 xl:pt-20" aria-labelledby="agents-h">
       <LandingReveal class="flex flex-col gap-8">
         <div class="flex max-w-2xl flex-col gap-3">
           <p class="text-sm font-medium text-primary">Works with your agent</p>
@@ -108,7 +121,7 @@ const yours = [
     </section>
 
     <!-- Yours -->
-    <section class="border-t pb-20 pt-16 md:pb-28 md:pt-24" aria-labelledby="yours-h">
+    <section class="border-t pb-20 pt-16 md:pb-16 md:pt-16 xl:pb-20 xl:pt-20" aria-labelledby="yours-h">
       <LandingReveal class="flex flex-col gap-10">
         <div class="flex max-w-2xl flex-col gap-3">
           <p class="text-sm font-medium text-primary">Yours</p>

@@ -65,7 +65,7 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
     <PageHeader :eyebrow="today" title="Today" />
 
     <template v-if="status === 'pending'">
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-busy="true">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]" aria-busy="true">
         <ElfSkeleton class="h-44 w-full rounded-xl" />
         <ElfSkeleton class="h-44 w-full rounded-xl" />
       </div>
@@ -85,15 +85,22 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
       />
 
       <template v-else>
-        <div class="stagger grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <!-- Tablets and up: Continue is the wide primary card, the goal and streak card sits beside it. -->
+        <div class="stagger grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           <!-- Continue -->
           <ElfCard v-if="hero" class="relative flex flex-col justify-between transition-colors hover:border-primary/50">
-            <ElfCardContent class="flex h-full flex-col gap-3 py-5">
+            <ElfCardContent class="flex h-full flex-col gap-3 py-5 md:gap-4 md:py-6">
               <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">{{ resuming ? 'Continue reading' : 'Start next' }} · {{ hero.project.title }}</p>
-              <h2 class="text-balance text-xl font-semibold leading-snug">
+              <h2 class="text-balance text-xl font-semibold leading-snug md:text-2xl">
                 <NuxtLink :to="href(hero)" class="after:absolute after:inset-0">{{ hero.lesson.title }}</NuxtLink>
               </h2>
-              <p class="line-clamp-2 text-sm text-muted-foreground">{{ hero.lesson.summary }}</p>
+              <p class="line-clamp-2 text-sm text-muted-foreground md:line-clamp-3 md:max-w-prose md:text-base">{{ hero.lesson.summary }}</p>
+              <div class="hidden flex-wrap items-center gap-1.5 md:flex">
+                <ElfBadge variant="outline">{{ hero.lesson.minutes }} min</ElfBadge>
+                <ElfBadge variant="secondary">{{ LEVEL_LABEL[hero.lesson.level] ?? hero.lesson.level }}</ElfBadge>
+                <ElfBadge variant="secondary">{{ KIND_LABEL[hero.lesson.kind] ?? hero.lesson.kind }}</ElfBadge>
+                <ElfBadge v-for="t in hero.lesson.tags.slice(0, 3)" :key="t" variant="outline">{{ t }}</ElfBadge>
+              </div>
               <div class="mt-auto flex flex-col gap-3 pt-2">
                 <div v-if="resuming" class="flex flex-col gap-1.5">
                   <ElfProgress :model-value="Math.round(hero.scroll * 100)" :label="`${hero.lesson.title} progress`" />
@@ -115,30 +122,31 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
           </ElfCard>
 
           <!-- Daily goal and streak. The skeleton has the same height, so nothing moves when the numbers arrive. -->
-          <ElfCard>
-            <ElfCardContent class="flex h-full min-h-44 items-center gap-5 py-5">
+          <!-- A container query, not a viewport one: beside Continue the card is narrow and stacks the ring above the numbers. -->
+          <ElfCard class="@container">
+            <ElfCardContent class="flex h-full min-h-44 flex-col items-center justify-center gap-4 py-5 @[20rem]:flex-row @[20rem]:gap-5">
               <template v-if="!stats">
                 <ElfSkeleton class="size-28 shrink-0 rounded-full" />
-                <div class="flex flex-1 flex-col gap-3"><ElfSkeleton class="h-5 w-3/4" /><ElfSkeleton class="h-4 w-1/2" /><ElfSkeleton class="h-8 w-full" /></div>
+                <div class="flex w-full flex-1 flex-col gap-3"><ElfSkeleton class="h-5 w-3/4" /><ElfSkeleton class="h-4 w-1/2" /><ElfSkeleton class="h-8 w-full" /></div>
               </template>
               <template v-else>
                 <ProgressRing :value="minutesToday" :max="stats.goalMinutes" label="Minutes studied today">
                   <span class="text-3xl font-bold tabular-nums">{{ minutesToday }}</span>
                   <span class="mt-1 text-xs text-muted-foreground">of {{ stats.goalMinutes }} min</span>
                 </ProgressRing>
-                <div class="flex min-w-0 flex-1 flex-col gap-3">
+                <div class="flex w-full min-w-0 flex-1 flex-col gap-3 text-center @[20rem]:text-left">
                   <div>
-                    <p class="flex items-center gap-1.5 font-semibold">
+                    <p class="flex items-center justify-center gap-1.5 font-semibold @[20rem]:justify-start">
                       <Check v-if="minutesToday >= stats.goalMinutes" class="size-4 text-success-text" />Daily goal
                     </p>
                     <p class="text-sm text-muted-foreground">{{ stats.readMinutes }} min read · {{ stats.reviewsToday }} reviewed</p>
                   </div>
                   <div>
-                    <p class="flex items-center gap-1.5 text-sm font-semibold" :class="stats.streak.current ? 'text-warning-text' : 'text-muted-foreground'">
+                    <p class="flex flex-wrap items-center justify-center gap-x-1.5 text-sm font-semibold @[20rem]:justify-start" :class="stats.streak.current ? 'text-warning-text' : 'text-muted-foreground'">
                       <Flame class="size-4" />{{ stats.streak.current }}-day streak
                       <span v-if="stats.streak.current && !stats.streak.activeToday" class="text-xs font-normal text-muted-foreground">· do one thing today to keep it</span>
                     </p>
-                    <ol class="mt-2 grid max-w-56 grid-cols-7 gap-1" aria-label="Last seven days">
+                    <ol class="mx-auto mt-2 grid max-w-56 grid-cols-7 gap-1 @[20rem]:mx-0" aria-label="Last seven days">
                       <li v-for="d in stats.week" :key="d.date" class="flex flex-col items-center gap-1">
                         <span
                           class="size-5 rounded-full border"

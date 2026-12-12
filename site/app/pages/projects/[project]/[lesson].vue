@@ -49,7 +49,7 @@ const nextHref = computed(() => (data.value!.next ? `/projects/${projectSlug}/${
 
 // ---- layout mode: phone (sheet from the bottom bar), tablet (tabs), desktop (panel beside the text) -------------
 const mode = useViewport()
-const { chrome } = useChrome()
+const { chrome, reset: resetChrome } = useChrome()
 const { prefs, style: readerCssVars } = useReaderPrefs()
 
 // ---- versions -------------------------------------------------------------
@@ -209,7 +209,13 @@ const pageOpen = ref(false)
 const page = ref<{ file: string; title: string } | null>(null)
 // The page is fetched with the session, then handed to a sandboxed srcdoc iframe: it has an opaque origin
 // (no allow-same-origin), so it cannot read this site's cookies, storage or DOM, and its CSP blocks all network access.
-async function openPage(p: { file: string; title: string }) {
+let pageOpener: HTMLElement | null = null
+watch(pageOpen, (o) => {
+  // Browsers that do not focus a button on tap (Safari) leave nothing for the dialog to return to: do it ourselves.
+  if (!o) void nextTick(() => { pageOpener?.isConnected && pageOpener.focus({ preventScroll: true }); pageOpener = null })
+})
+async function openPage(p: { file: string; title: string }, ev?: Event) {
+  pageOpener = (ev?.currentTarget as HTMLElement | null) ?? (document.activeElement as HTMLElement | null)
   page.value = p
   pageDoc.value = ''
   pageOpen.value = true
@@ -233,6 +239,8 @@ const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'uns
 const view = ref<'read' | 'quiz' | 'ask'>('read') // tablet
 const tool = ref<'quiz' | 'ask'>('quiz') // desktop panel and phone sheet
 const chatQuote = ref('')
+const tabsSeen = reactive({ quiz: false, ask: false })
+watch(view, (v) => { if (v !== 'read') tabsSeen[v] = true })
 const panelOpen = ref(false)
 const panelUsed = ref(false)
 const sheetOpen = ref(false)
@@ -288,7 +296,7 @@ watch(mode, (m) => {
   if (m !== 'phone') sheetOpen.value = false
   if (m !== 'desktop') { panelOpen.value = false; chrome.value.wide = false }
 })
-onBeforeUnmount(() => { chrome.value.wide = false })
+onBeforeUnmount(resetChrome)
 
 const barHidden = computed(() => chrome.value.hidden || sel.visible.value || sheetOpen.value)
 </script>
@@ -356,9 +364,9 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
       <!-- Tablets: the existing tabs. The text stays mounted so coming back keeps your place. -->
       <ElfTabs v-model="view" class="mt-5 hidden md:block lg:hidden">
         <ElfTabsList aria-label="Lesson sections" class="w-full">
-          <ElfTabsTrigger value="read" class="min-h-10 flex-1">Read</ElfTabsTrigger>
-          <ElfTabsTrigger value="quiz" class="min-h-10 flex-1"><Lightbulb class="size-4" />Quiz</ElfTabsTrigger>
-          <ElfTabsTrigger value="ask" class="min-h-10 flex-1"><CircleHelp class="size-4" />Ask</ElfTabsTrigger>
+          <ElfTabsTrigger value="read" class="min-h-11 flex-1">Read</ElfTabsTrigger>
+          <ElfTabsTrigger value="quiz" class="min-h-11 flex-1"><Lightbulb class="size-4" />Quiz</ElfTabsTrigger>
+          <ElfTabsTrigger value="ask" class="min-h-11 flex-1"><CircleHelp class="size-4" />Ask</ElfTabsTrigger>
         </ElfTabsList>
       </ElfTabs>
 
@@ -395,7 +403,7 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
           <section v-if="fm.html.length" class="flex flex-col gap-2" aria-labelledby="html-h">
             <h2 id="html-h" class="text-lg font-semibold">Interactive pages</h2>
             <div class="flex flex-wrap gap-2">
-              <ElfButton v-for="h in fm.html" :key="h.file" variant="outline" class="min-h-11 justify-start" @click="openPage(h)"><ExternalLink />{{ h.title }}</ElfButton>
+              <ElfButton v-for="h in fm.html" :key="h.file" variant="outline" class="min-h-11 justify-start" @click="openPage(h, $event)"><ExternalLink />{{ h.title }}</ElfButton>
             </div>
           </section>
 
@@ -431,8 +439,9 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
         </section>
       </div>
 
-      <div v-if="mode === 'tablet' && view === 'quiz'" class="mt-6"><LessonQuiz :project="projectSlug" :lesson="lessonSlug" :latest="isLatest" /></div>
-      <div v-if="mode === 'tablet' && view === 'ask'" class="mt-6"><LessonChat v-model:quote="chatQuote" :project="projectSlug" :lesson="lessonSlug" /></div>
+      <!-- Mounted on first visit and then only hidden, so quiz progress and the chat draft survive switching tabs. -->
+      <div v-if="mode === 'tablet' && tabsSeen.quiz" v-show="view === 'quiz'" class="mt-6"><LessonQuiz :project="projectSlug" :lesson="lessonSlug" :latest="isLatest" /></div>
+      <div v-if="mode === 'tablet' && tabsSeen.ask" v-show="view === 'ask'" class="mt-6"><LessonChat v-model:quote="chatQuote" :project="projectSlug" :lesson="lessonSlug" /></div>
     </div>
 
     <!-- Desktop: quiz and tutor beside the text, with a way to collapse them. -->
@@ -447,7 +456,7 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
         <ElfButton variant="ghost" size="icon" class="size-10" aria-label="Collapse the panel" @click="closeTool"><PanelRightClose /></ElfButton>
       </div>
       <div class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4">
-        <LessonPanel v-model:tab="tool" v-model:quote="chatQuote" :project="projectSlug" :lesson="lessonSlug" :latest="isLatest" />
+        <LessonPanel v-model:tab="tool" v-model:quote="chatQuote" surface="card" :project="projectSlug" :lesson="lessonSlug" :latest="isLatest" />
       </div>
     </aside>
 
@@ -477,9 +486,11 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
       :has-quiz="questionCount > 0 && isLatest"
       :hidden="barHidden"
       :next="nextHref"
+      :is-latest="isLatest"
       @quiz="openTool('quiz')"
       @ask="openTool('ask')"
       @finish="finish"
+      @latest="pickVersion(latest)"
     />
 
     <!-- Selection actions. Away from the text and from the system's own menu: bottom of the screen, or the top when the selection is low. -->
@@ -511,20 +522,20 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
     <ReaderSettings v-model:open="chrome.settingsOpen" />
 
     <ElfSheet v-model:open="pageOpen">
-      <ElfSheetContent side="bottom" size="full" class="p-0">
-        <ElfSheetHeader class="px-4 pt-4">
+      <ElfSheetContent side="bottom" size="full" class="flex flex-col gap-0 p-0 sm:p-0 pb-[env(safe-area-inset-bottom)] sm:pb-[env(safe-area-inset-bottom)]">
+        <ElfSheetHeader class="shrink-0 gap-1 border-b px-4 pb-3 pr-14 pt-[max(1rem,env(safe-area-inset-top))]">
           <ElfSheetTitle>{{ page?.title }}</ElfSheetTitle>
           <ElfSheetDescription>This interactive page runs in an isolated frame.</ElfSheetDescription>
         </ElfSheetHeader>
         <!-- No allow-same-origin: the page cannot reach this site's cookies, storage or DOM. -->
-        <ElfSkeleton v-if="pageBusy" class="mx-4 h-40" />
+        <ElfSkeleton v-if="pageBusy" class="m-4 h-40 shrink-0" />
         <iframe
           v-if="pageOpen && page && pageDoc"
           :srcdoc="pageDoc"
           :title="page.title"
           sandbox="allow-scripts"
           referrerpolicy="no-referrer"
-          class="h-[calc(100svh-6rem)] w-full flex-1 border-0 bg-white"
+          class="min-h-0 w-full flex-1 border-0 bg-white"
         />
       </ElfSheetContent>
     </ElfSheet>

@@ -39,7 +39,7 @@ const isDefault = computed(() => prefs.value.size === DEFAULT_READER_PREFS.size 
           <p class="!my-0">A request gets its own <strong>context</strong>. Everything that runs for it reads from there, <code>await</code> or not.</p>
         </div>
 
-        <ElfButton variant="ghost" class="self-start" :disabled="isDefault" @click="set({ ...DEFAULT_READER_PREFS })"><RotateCcw />Reset</ElfButton>
+        <ElfButton variant="ghost" class="min-h-11 self-start" :disabled="isDefault" @click="set({ ...DEFAULT_READER_PREFS })"><RotateCcw />Reset</ElfButton>
       </div>
     </ElfSheetContent>
   </ElfSheet>

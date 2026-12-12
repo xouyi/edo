@@ -26,13 +26,14 @@ const nextTo = computed(() => (props.next ? `/projects/${props.project}/${props.
         <p class="mt-1 text-sm text-muted-foreground">
           <template v-if="finished && questionCount">Its {{ questionCount }} {{ questionCount === 1 ? 'question comes' : 'questions come' }} back in Review tomorrow. You can try the quiz now too.</template>
           <template v-else-if="finished">Nice. Pick up the next one whenever you are ready.</template>
+          <template v-else-if="!isLatest">This is an older version. Open the latest one to mark the lesson done.</template>
           <template v-else>Mark it done to schedule its quiz questions for review tomorrow.</template>
         </p>
       </div>
     </div>
 
     <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-      <ElfButton v-if="!finished" size="lg" class="min-h-12 sm:min-w-44" :loading="busy" @click="emit('finish')">
+      <ElfButton v-if="!finished && isLatest" size="lg" class="min-h-12 sm:min-w-44" :loading="busy" @click="emit('finish')">
         <Check />{{ hasUpdate ? 'I read the update' : 'Mark as done' }}
       </ElfButton>
       <ElfButton v-if="questionCount && isLatest" size="lg" :variant="finished && !next ? 'default' : 'secondary'" class="min-h-12" @click="emit('quiz')">

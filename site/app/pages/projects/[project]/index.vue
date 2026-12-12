@@ -20,16 +20,20 @@ const minutesLeft = computed(() => lessons.value.filter((l) => l.status !== 'don
 const query = ref('')
 const statusFilter = ref('all')
 const tagFilter = ref('')
-const counts = computed(() => ({
-  all: lessons.value.length,
-  unread: lessons.value.filter((l) => l.status === 'unread').length,
-  reading: lessons.value.filter((l) => l.status === 'reading').length,
-  done: done.value,
-}))
+// The status counts follow the search and the tag, so each button says how many lessons it would show.
+const matching = (l: L) => (!tagFilter.value || l.tags.includes(tagFilter.value)) && (!query.value.trim() || l.title.toLowerCase().includes(query.value.trim().toLowerCase()))
+const counts = computed(() => {
+  const m = lessons.value.filter(matching)
+  return {
+    all: m.length,
+    unread: m.filter((l) => l.status === 'unread').length,
+    reading: m.filter((l) => l.status === 'reading').length,
+    done: m.filter((l) => l.status === 'done').length,
+  }
+})
 const tags = computed(() => [...new Set(lessons.value.flatMap((l) => l.tags))].sort())
 const shown = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  return lessons.value.filter((l) => (statusFilter.value === 'all' || l.status === statusFilter.value) && (!tagFilter.value || l.tags.includes(tagFilter.value)) && (!q || l.title.toLowerCase().includes(q)))
+  return lessons.value.filter((l) => (statusFilter.value === 'all' || l.status === statusFilter.value) && matching(l))
 })
 function clear() { query.value = ''; statusFilter.value = 'all'; tagFilter.value = '' }
 </script>
@@ -60,6 +64,7 @@ function clear() { query.value = ''; statusFilter.value = 'all'; tagFilter.value
       <PushHelp v-if="!lessons.length" title="No lessons in this project yet" description="Ask your agent for a lesson, then upload it with edo push." />
       <template v-else>
         <LessonFilters v-model:query="query" v-model:status="statusFilter" v-model:tag="tagFilter" :counts="counts" :tags="tags" class="md:max-w-2xl" />
+        <p class="sr-only" role="status">{{ shown.length }} {{ shown.length === 1 ? 'lesson' : 'lessons' }} shown</p>
         <div v-if="shown.length" class="stagger grid grid-cols-1 gap-3 md:grid-cols-2">
           <LessonRow
             v-for="l in shown"

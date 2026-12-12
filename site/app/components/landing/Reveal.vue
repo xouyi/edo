@@ -7,7 +7,8 @@ const shown = ref(false)
 
 onMounted(() => {
   const node = el.value
-  if (!node || matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return
+  // A hidden page does not run transitions: leave the content visible instead of waiting for an animation.
+  if (!node || document.visibilityState !== 'visible' || matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return
   // Already on screen when the page loads: leave it alone, so nothing flashes.
   if (node.getBoundingClientRect().top < window.innerHeight * 0.92) return
   armed.value = true

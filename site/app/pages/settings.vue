@@ -13,6 +13,7 @@ const creating = ref(false)
 const newKey = ref<string | null>(null)
 const showKey = ref(false)
 const copied = ref(false)
+const keyEl = ref<HTMLElement | null>(null)
 const revoking = ref<Key | null>(null)
 const confirmOpen = ref(false)
 
@@ -38,13 +39,15 @@ async function copy() {
     await navigator.clipboard.writeText(newKey.value)
     copied.value = true
   } catch {
-    toast.warning('Could not copy', { description: 'Select the key and copy it by hand.' })
+    // No clipboard access (insecure origin, permission denied): select the key so a long press or Ctrl+C copies it.
+    if (keyEl.value) getSelection()?.selectAllChildren(keyEl.value)
+    toast.warning('Could not copy', { description: 'The key is selected: copy it by hand.' })
   }
 }
 
-// The key is dropped from memory as soon as the dialog closes: it cannot be shown again.
+// The key is dropped from memory right after the dialog closes (a moment later, so the text does not vanish mid close animation).
 watch(showKey, (open) => {
-  if (!open) newKey.value = null
+  if (!open) setTimeout(() => { if (!showKey.value) newKey.value = null }, 250)
 })
 
 async function revoke() {
@@ -77,7 +80,7 @@ async function revoke() {
         <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
           <ElfField label="Key name" class="flex-1">
             <ElfFieldControl>
-              <ElfInput v-model="name" :maxlength="80" autocomplete="off" aria-describedby="key-name-hint" />
+              <ElfInput v-model="name" :maxlength="80" autocomplete="off" class="h-11 md:h-9" aria-describedby="key-name-hint" />
             </ElfFieldControl>
           </ElfField>
           <ElfButton type="submit" size="lg" class="min-h-11" :loading="creating" :disabled="!name.trim()">
@@ -124,7 +127,7 @@ async function revoke() {
           <ElfDialogDescription>Copy it now. You cannot see it again after you close this window.</ElfDialogDescription>
         </ElfDialogHeader>
         <div class="flex items-center gap-2">
-          <code class="min-w-0 flex-1 select-all break-all rounded-md bg-muted p-3 text-sm">{{ newKey }}</code>
+          <code ref="keyEl" class="min-w-0 flex-1 select-all break-all rounded-md bg-muted p-3 text-sm">{{ newKey }}</code>
           <ElfButton variant="outline" size="icon" class="size-11" aria-label="Copy key" @click="copy">
             <Check v-if="copied" /><Copy v-else />
           </ElfButton>

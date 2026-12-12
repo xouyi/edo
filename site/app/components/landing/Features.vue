@@ -17,7 +17,7 @@ const intervals = [
 </script>
 
 <template>
-  <div class="flex flex-col gap-20 md:gap-28">
+  <div class="flex flex-col gap-20 md:gap-20 xl:gap-24">
     <!-- 1. quiz -->
     <LandingReveal class="grid grid-cols-1 items-center gap-8 md:grid-cols-2 md:gap-14">
       <div class="flex flex-col gap-3">

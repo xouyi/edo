@@ -8,12 +8,13 @@ interface Item { cardId: string; project: { slug: string; title: string }; lesso
 
 const { data, error, status, refresh } = await useApiFetch<{ items: Item[] }>('/api/app/review/queue')
 const { summary, refresh: refreshSummary } = useReviewSummary()
-const { chrome } = useChrome()
+const { chrome, reset: resetChrome } = useChrome()
 onMounted(() => {
   void refreshSummary()
   // A focused flow: the bottom navigation steps aside, the back arrow returns to Today.
   chrome.value = { ...chrome.value, immersive: true, back: '/', title: 'Review', sub: '' }
 })
+onBeforeUnmount(resetChrome)
 
 // QuizRunner works with plain questions; the card id doubles as the question id here.
 const questions = computed<QuizQuestion[]>(() => (data.value?.items ?? []).map((i) => ({ ...i.question, id: i.cardId })))
@@ -62,7 +63,7 @@ async function more() {
 
     <QuizRunner v-else focus :questions="questions" :answer-fn="answerFn" @finished="onFinished">
       <template #meta="{ q }">
-        <NuxtLink v-if="itemOf(q.id)" :to="`/projects/${itemOf(q.id)!.project.slug}/${itemOf(q.id)!.lesson.slug}`" class="text-primary underline underline-offset-4">
+        <NuxtLink v-if="itemOf(q.id)" :to="`/projects/${itemOf(q.id)!.project.slug}/${itemOf(q.id)!.lesson.slug}`" class="-my-3 inline-flex min-h-11 items-center text-primary underline underline-offset-4">
           {{ itemOf(q.id)!.lesson.title }}
         </NuxtLink>
       </template>
@@ -72,7 +73,7 @@ async function more() {
           <ul class="flex flex-col gap-2">
             <li v-for="m in missed" :key="m.id" class="rounded-lg border p-3 text-sm">
               <p class="font-medium leading-snug">{{ m.prompt }}</p>
-              <NuxtLink v-if="itemOf(m.id)" :to="`/projects/${itemOf(m.id)!.project.slug}/${itemOf(m.id)!.lesson.slug}`" class="mt-1 inline-flex min-h-8 items-center text-primary underline underline-offset-4">{{ itemOf(m.id)!.lesson.title }}</NuxtLink>
+              <NuxtLink v-if="itemOf(m.id)" :to="`/projects/${itemOf(m.id)!.project.slug}/${itemOf(m.id)!.lesson.slug}`" class="mt-1 inline-flex min-h-11 items-center text-primary underline underline-offset-4">{{ itemOf(m.id)!.lesson.title }}</NuxtLink>
             </li>
           </ul>
           <p class="text-xs text-muted-foreground">These come back tomorrow.</p>

@@ -36,6 +36,9 @@ const outcomes = ref<Grade[]>([])
 const missed = ref<QuizQuestion[]>([])
 const finished = ref(false)
 const failed = ref('')
+const doneHeading = ref<HTMLElement | null>(null)
+// The question disappears when the last one is done: keep the keyboard at the summary, so Tab reaches its buttons next.
+watch(finished, (f) => { if (f) void nextTick(() => doneHeading.value?.focus({ preventScroll: true })) })
 
 const q = computed(() => props.questions[idx.value])
 const input = computed<number | number[] | string | null>(() => {
@@ -77,7 +80,8 @@ function toggle(i: number, on: boolean | 'indeterminate') {
 }
 
 async function submit(selfGrade?: Grade) {
-  if (input.value === null || !q.value) return
+  // A second Enter (or double tap) while the first answer is on its way must not post the answer twice.
+  if (input.value === null || !q.value || busy.value) return
   busy.value = true
   failed.value = ''
   try {
@@ -130,6 +134,13 @@ function onKey(e: KeyboardEvent) {
   else if (cur.type === 'multi') toggle(n - 1, !multi.value.includes(n - 1))
 }
 onMounted(() => window.addEventListener('keydown', onKey))
+// Focus mode with a keyboard or mouse: an open question starts in its text box (a phone would pop up its keyboard, so not there).
+function focusAnswerBox() {
+  if (!props.focus || finished.value || q.value?.type !== 'open' || !matchMedia('(hover: hover) and (pointer: fine)').matches) return
+  void nextTick(() => document.getElementById(`${q.value!.id}-text`)?.focus({ preventScroll: true }))
+}
+watch(() => q.value?.id, focusAnswerBox)
+onMounted(focusAnswerBox)
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 const OPTION_LETTERS = '123456789'
 
@@ -245,7 +256,7 @@ const optionClass = (i: number) => {
     </template>
 
     <template v-else-if="finished">
-      <h2 class="text-lg font-semibold">{{ focus ? 'Session complete' : 'Done' }}</h2>
+      <h2 ref="doneHeading" tabindex="-1" class="text-lg font-semibold outline-none">{{ focus ? 'Session complete' : 'Done' }}</h2>
       <div class="grid grid-cols-3 gap-2 text-center">
         <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold text-success-text">{{ stats.correct }}</p><p class="text-xs text-muted-foreground">Correct</p></ElfCardContent></ElfCard>
         <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold">{{ stats.partial }}</p><p class="text-xs text-muted-foreground">Partly</p></ElfCardContent></ElfCard>

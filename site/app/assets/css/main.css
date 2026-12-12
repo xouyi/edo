@@ -29,12 +29,14 @@ body {
 }
 /* Opacity only, and no fill after the end: a transform on an ancestor would trap the reader's fixed bars. */
 @keyframes edo-fade-in { from { opacity: 0; } to { opacity: 1; } }
-.page-in { animation: edo-fade-in 0.2s ease-out backwards; }
+/* Entrance animations only run under html.motion-ok (set by AppShell while the page is visible and motion is allowed),
+   so content never depends on an animation to become visible: without the class everything is simply there. */
+.motion-ok .page-in { animation: edo-fade-in 0.2s ease-out; }
 @keyframes edo-pop {
   from { opacity: 0; transform: scale(0.96); }
   to { opacity: 1; transform: none; }
 }
-.pop-in { animation: edo-pop 0.18s ease-out both; }
+.motion-ok .pop-in { animation: edo-pop 0.18s ease-out; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.15s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 .slide-up-enter-active, .slide-up-leave-active { transition: opacity 0.18s, transform 0.18s; }
@@ -53,11 +55,12 @@ body {
 }
 
 /* ---- skeleton shimmer is the ElfSkeleton default; list items get a staggered entrance ---------------------- */
-.stagger > * { animation: edo-page-in 0.24s ease-out both; }
-.stagger > *:nth-child(2) { animation-delay: 30ms; }
-.stagger > *:nth-child(3) { animation-delay: 60ms; }
-.stagger > *:nth-child(4) { animation-delay: 90ms; }
-.stagger > *:nth-child(n + 5) { animation-delay: 120ms; }
+/* No delays and no fill mode: a delay with backwards fill would hold the items at opacity 0 before they start.
+   The stagger comes from slightly longer durations for later items. */
+.motion-ok .stagger > * { animation: edo-page-in 0.22s ease-out; }
+.motion-ok .stagger > *:nth-child(2) { animation-duration: 0.26s; }
+.motion-ok .stagger > *:nth-child(3) { animation-duration: 0.3s; }
+.motion-ok .stagger > *:nth-child(n + 4) { animation-duration: 0.34s; }
 
 /* ---- long-form reading ------------------------------------------------------------------------------------- */
 /* --reader-size and --reader-measure are set from the reading settings (see composables/useReaderPrefs.ts). */
@@ -139,4 +142,23 @@ body {
 /* Touch screens (phones, tablets): sidebar rows are finger targets, not mouse targets. */
 @media (pointer: coarse) {
   [data-slot="sidebar-menu-button"] { min-height: 2.75rem; }
+  [data-slot="command-item"] { min-height: 2.75rem; }
+  :is([data-slot="sheet-close"], [data-slot="dialog-close"]) { width: 2.75rem; height: 2.75rem; top: 0.375rem; right: 0.375rem; }
+  /* Dialog and sheet buttons, the copy button of code blocks, toast actions. */
+  :is([data-slot="alert-dialog-footer"], [data-slot="dialog-footer"], [data-slot="sheet-footer"]) [data-slot="button"] { min-height: 2.75rem; }
+  [data-slot="code-block-actions"] button { min-width: 2.75rem; min-height: 2.75rem; }
+}
+
+/* ---- sidebar: first paint on tablets ---------------------------------------------------------------------------
+   The server cannot know the screen width or the stored choice, so it renders the sidebar open. A tiny head script
+   (AppShell) sets data-sb="icon" on <html> before the first paint when the final state is the icon rail, and this block
+   draws that state until the sidebar component has caught up (it then removes the attribute). Mirrors ElfSidebar's
+   group-data-[collapsible=icon] styles; nothing animates, so there is no visible snap. */
+@media (min-width: 768px) {
+  html[data-sb='icon'] [data-slot='sidebar'] { width: var(--sidebar-width-icon); transition: none; }
+  html[data-sb='icon'] [data-slot='sidebar-panel'] { transition: none; }
+  html[data-sb='icon'] [data-slot='sidebar-content'] { overflow: hidden; }
+  html[data-sb='icon'] :is([data-slot='sidebar-group-label'], [data-slot='sidebar-menu-badge'], [data-slot='sidebar-menu-sub'], [data-slot='sidebar'] kbd, [data-slot='sidebar'] em) { display: none; }
+  html[data-sb='icon'] [data-slot='sidebar-menu-button'] { width: 2rem; height: 2rem; padding: 0.5rem; transition: none; }
+  html[data-sb='icon'] [data-slot='sidebar-menu-button'][data-size='lg'] { padding: 0; }
 }
