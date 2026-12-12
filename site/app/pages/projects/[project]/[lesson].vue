@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LessonFrontmatter } from '@edo/format'
-import { Clock, ExternalLink, History, Lightbulb, MessageSquarePlus, PanelRightClose, RefreshCw, CircleHelp, X } from '@lucide/vue'
+import { ChevronDown, ExternalLink, Lightbulb, List, MessageSquarePlus, PanelRightClose, RefreshCw, CircleHelp, Sparkles, X } from '@lucide/vue'
 
 interface FeedbackRow { id: string; version: number; kind: string; quote: string | null; comment: string | null; createdAt: string }
 interface LessonData {
@@ -47,19 +47,36 @@ const hasMedia = computed(() => fm.value.videos.length > 0 || fm.value.html.leng
 const questionCount = computed(() => data.value!.version.questionCount)
 const nextHref = computed(() => (data.value!.next ? `/projects/${projectSlug}/${data.value!.next.slug}` : null))
 
+const article = ref<HTMLElement | null>(null)
+
 // ---- layout mode: phone (sheet from the bottom bar), tablet (tabs), desktop (panel beside the text) -------------
 const mode = useViewport()
 const { chrome, reset: resetChrome } = useChrome()
 const { prefs, style: readerCssVars } = useReaderPrefs()
 
+// ---- "On this page": left of the text on wide screens (can be hidden), a popover elsewhere ---------------------------
+const outline = useOutline(article)
+const outlineHidden = ref(false)
+const contentsOpen = ref(false)
+const stripContents = ref(false)
+onMounted(() => {
+  try { outlineHidden.value = localStorage.getItem('edo:outline') === 'hidden' } catch { /* default: shown */ }
+})
+function toggleOutline() {
+  outlineHidden.value = !outlineHidden.value
+  try { localStorage.setItem('edo:outline', outlineHidden.value ? 'hidden' : 'shown') } catch { /* not remembered */ }
+}
+function goTo(id: string) { contentsOpen.value = false; outline.go(id) }
+
 // ---- versions -------------------------------------------------------------
+const versionLabel = (v: { number: number; createdAt: string }) => `v${v.number} · ${formatDate(v.createdAt)}${v.number === latest.value ? ' · latest' : ''}`
+const refresher = ref<{ load: () => Promise<void> } | null>(null)
 function pickVersion(v: unknown) {
   const n = Number(v)
   void router.push({ query: n === latest.value ? {} : { v: String(n) } })
 }
 
 // ---- progress + scroll ----------------------------------------------------
-const article = ref<HTMLElement | null>(null)
 const bar = ref(0) // reading progress through the lesson text, 0..100
 let lastSent = 0
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -128,7 +145,7 @@ watchEffect(() => {
 })
 
 onMounted(() => {
-  chrome.value = { ...chrome.value, immersive: true, reader: true, back: `/projects/${projectSlug}`, title: fm.value.title, sub: '' }
+  chrome.value = { ...chrome.value, immersive: true, reader: true, wide: true, back: `/projects/${projectSlug}`, title: fm.value.title, sub: '' }
   window.addEventListener('scroll', onScroll, { passive: true })
   document.addEventListener('visibilitychange', onHide)
   window.addEventListener('pagehide', onHide)
@@ -253,7 +270,6 @@ function openTool(which: 'quiz' | 'ask') {
   tool.value = which
   if (mode.value === 'desktop') {
     panelOpen.value = panelUsed.value = true
-    chrome.value.wide = true
   } else if (mode.value === 'tablet') {
     savedY = window.scrollY
     view.value = which
@@ -267,7 +283,6 @@ function openTool(which: 'quiz' | 'ask') {
 function closeTool() {
   if (mode.value === 'desktop') {
     panelOpen.value = false
-    chrome.value.wide = false
   } else if (mode.value === 'tablet') {
     view.value = 'read'
     void nextTick(() => window.scrollTo({ top: savedY }))
@@ -281,6 +296,16 @@ function toggleTool(which: 'quiz' | 'ask') {
   else openTool(which)
 }
 watch(view, (v) => { if (v === 'read') void nextTick(() => window.scrollTo({ top: savedY })); else savedY = savedY || window.scrollY })
+// A quote tapped in the chat: on phones and tablets the text is hidden behind the chat, so show it first.
+function onJumpQuote(e: Event) {
+  if (mode.value === 'desktop') return
+  e.preventDefault()
+  closeTool()
+  const quote = (e as CustomEvent<string>).detail
+  setTimeout(() => { if (!jumpToPassage(quote)) toast.error('That passage is not in this version of the lesson') }, 80)
+}
+onMounted(() => window.addEventListener('edo:jump-quote', onJumpQuote))
+onBeforeUnmount(() => window.removeEventListener('edo:jump-quote', onJumpQuote))
 function askAboutSelection() {
   chatQuote.value = sel.quote.value
   sel.clear()
@@ -294,7 +319,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEsc))
 // A phone sheet makes no sense after the screen grows (rotation), and the desktop panel none after it shrinks.
 watch(mode, (m) => {
   if (m !== 'phone') sheetOpen.value = false
-  if (m !== 'desktop') { panelOpen.value = false; chrome.value.wide = false }
+  if (m !== 'desktop') panelOpen.value = false
 })
 onBeforeUnmount(resetChrome)
 
@@ -302,58 +327,78 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
 </script>
 
 <template>
-  <div v-if="data" class="flex items-start gap-8 xl:gap-10">
-    <div class="min-w-0 flex-1">
-      <ElfProgress :model-value="bar" size="sm" label="Reading progress" class="fixed inset-x-0 top-0 z-[60] h-[3px] rounded-none bg-transparent" />
+  <div v-if="data" class="flex items-start justify-center gap-8 xl:gap-12">
+    <ElfProgress :model-value="bar" size="sm" label="Reading progress" class="fixed inset-x-0 top-0 z-[60] h-[3px] rounded-none bg-transparent" />
 
+    <!-- Wide screens: "On this page" left of the text. Hidden while the panel is open (the text needs the room) or by choice. -->
+    <aside
+      v-if="mode === 'desktop' && outline.items.value.length > 1 && !outlineHidden && !panelOpen"
+      aria-label="On this page"
+      class="sticky top-24 hidden max-h-[calc(100svh-8rem)] w-52 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain xl:flex 2xl:w-60"
+    >
+      <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">On this page</p>
+      <LessonOutline :items="outline.items.value" :active="outline.active.value" @go="outline.go" />
+    </aside>
+
+    <!-- The one reader column: breadcrumb, title, text, end-of-lesson card, media and feedback share its measure. -->
+    <div class="reader-col min-w-0 flex-1" :style="readerCssVars">
       <ElfBreadcrumb class="hidden md:block">
         <ElfBreadcrumbList>
           <ElfBreadcrumbItem><ElfBreadcrumbLink as-child><NuxtLink to="/projects">Projects</NuxtLink></ElfBreadcrumbLink></ElfBreadcrumbItem>
           <ElfBreadcrumbSeparator />
-          <ElfBreadcrumbItem><ElfBreadcrumbLink as-child><NuxtLink :to="`/projects/${projectSlug}`">{{ data.project.title }}</NuxtLink></ElfBreadcrumbLink></ElfBreadcrumbItem>
+          <ElfBreadcrumbItem class="min-w-0"><ElfBreadcrumbLink as-child><NuxtLink :to="`/projects/${projectSlug}`" class="truncate">{{ data.project.title }}</NuxtLink></ElfBreadcrumbLink></ElfBreadcrumbItem>
         </ElfBreadcrumbList>
       </ElfBreadcrumb>
 
-      <header class="mt-1 flex flex-col gap-3 md:mt-4">
-        <p class="text-sm text-muted-foreground md:hidden">{{ data.project.title }}</p>
-        <h1 class="max-w-[28ch] text-balance text-[1.7rem] font-bold leading-tight sm:text-3xl">{{ fm.title }}</h1>
-        <p class="max-w-[68ch] text-pretty text-muted-foreground">{{ fm.summary }}</p>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <ElfBadge variant="outline"><Clock class="size-3" />{{ fm.minutes }} min</ElfBadge>
-          <ElfBadge variant="secondary">{{ LEVEL_LABEL[fm.level] }}</ElfBadge>
-          <ElfBadge variant="secondary">{{ KIND_LABEL[fm.kind] }}</ElfBadge>
-          <ElfBadge v-for="t in fm.tags" :key="t" variant="outline">{{ t }}</ElfBadge>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center gap-2">
-            <History class="size-4 text-muted-foreground" />
-            <ElfSelect :model-value="String(viewed)" @update:model-value="pickVersion">
-              <ElfSelectTrigger aria-label="Version" class="min-h-11 w-auto min-w-44">
-                <ElfSelectValue />
-              </ElfSelectTrigger>
-              <ElfSelectContent>
-                <ElfSelectItem v-for="v in data.versions" :key="v.number" :value="String(v.number)">
-                  v{{ v.number }} · {{ formatDate(v.createdAt) }}<template v-if="v.number === latest"> · latest</template>
-                </ElfSelectItem>
-              </ElfSelectContent>
-            </ElfSelect>
-          </div>
-          <ElfButton variant="outline" class="min-h-11" @click="openGeneral"><MessageSquarePlus />Feedback</ElfButton>
-          <div class="hidden items-center gap-2 lg:ml-auto lg:flex">
-            <ElfButton variant="outline" class="min-h-11" :aria-pressed="panelOpen && tool === 'quiz'" @click="toggleTool('quiz')"><Lightbulb />Quiz</ElfButton>
-            <ElfButton variant="outline" class="min-h-11" :aria-pressed="panelOpen && tool === 'ask'" @click="toggleTool('ask')"><CircleHelp />Ask</ElfButton>
+      <header class="mt-1 flex flex-col gap-3 md:mt-5">
+        <p class="truncate text-sm text-muted-foreground md:hidden">{{ data.project.title }}</p>
+        <h1 class="text-balance text-[1.75rem] font-bold leading-tight tracking-tight sm:text-4xl sm:leading-[1.15]">{{ fm.title }}</h1>
+        <p class="text-pretty text-[1.0625rem] leading-relaxed text-muted-foreground md:text-lg">{{ fm.summary }}</p>
+        <div class="mt-1 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+          <p class="min-w-0">
+            <span class="whitespace-nowrap">{{ fm.minutes }} min read</span>
+            <span aria-hidden="true"> · </span>{{ LEVEL_LABEL[fm.level] }}
+            <span aria-hidden="true"> · </span>{{ KIND_LABEL[fm.kind] }}
+            <template v-if="fm.tags.length"><span aria-hidden="true"> · </span>{{ fm.tags.slice(0, 5).join(', ') }}<template v-if="fm.tags.length > 5"> +{{ fm.tags.length - 5 }}</template></template>
+          </p>
+          <div class="-mr-2 flex shrink-0 items-center">
+            <!-- Contents: a popover below the wide layout (there the outline sits beside the text). -->
+            <ElfPopover v-if="outline.items.value.length > 1" v-model:open="contentsOpen">
+              <ElfPopoverTrigger as-child>
+                <ElfButton variant="ghost" size="sm" class="min-h-11 text-muted-foreground lg:hidden" aria-label="On this page"><List />Contents</ElfButton>
+              </ElfPopoverTrigger>
+              <ElfPopoverContent align="end" :collision-padding="16" class="max-h-[70svh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto">
+                <LessonOutline :items="outline.items.value" :active="outline.active.value" @go="goTo" />
+              </ElfPopoverContent>
+            </ElfPopover>
+            <ElfDropdownMenu>
+              <ElfDropdownMenuTrigger as-child>
+                <ElfButton variant="ghost" size="sm" class="min-h-11 gap-1 text-muted-foreground md:min-h-9" aria-label="Version history and more">
+                  v{{ viewed }}<span v-if="!isLatest" class="text-warning-text">· old</span><ChevronDown class="size-4" />
+                </ElfButton>
+              </ElfDropdownMenuTrigger>
+              <ElfDropdownMenuContent align="end" class="w-72">
+                <ElfDropdownMenuLabel>Version history</ElfDropdownMenuLabel>
+                <ElfDropdownMenuRadioGroup :model-value="String(viewed)" @update:model-value="pickVersion">
+                  <ElfDropdownMenuRadioItem v-for="v in data.versions" :key="v.number" :value="String(v.number)" class="min-h-11 md:min-h-8">{{ versionLabel(v) }}</ElfDropdownMenuRadioItem>
+                </ElfDropdownMenuRadioGroup>
+                <ElfDropdownMenuSeparator />
+                <ElfDropdownMenuItem class="min-h-11 md:min-h-8" @select="refresher?.load()"><Sparkles />Remind me what this said</ElfDropdownMenuItem>
+                <ElfDropdownMenuItem class="min-h-11 md:min-h-8" @select="openGeneral"><MessageSquarePlus />Leave feedback</ElfDropdownMenuItem>
+              </ElfDropdownMenuContent>
+            </ElfDropdownMenu>
           </div>
         </div>
       </header>
 
-      <ElfAlert v-if="!isLatest" class="mt-5">
+      <ElfAlert v-if="!isLatest" class="mt-6">
         <ElfAlertTitle>You're reading an old version (v{{ viewed }})</ElfAlertTitle>
         <ElfAlertDescription>
           <p v-if="data.version.changeNote">Note for this version: {{ data.version.changeNote }}</p>
           <ElfButton size="sm" class="mt-2" @click="pickVersion(latest)">Go to the latest version (v{{ latest }})</ElfButton>
         </ElfAlertDescription>
       </ElfAlert>
-      <ElfAlert v-else-if="hasUpdate" variant="info" class="mt-5">
+      <ElfAlert v-else-if="hasUpdate" variant="info" class="mt-6">
         <ElfAlertTitle><RefreshCw class="mr-1 inline size-4" />Updated</ElfAlertTitle>
         <ElfAlertDescription>
           You finished this lesson at v{{ progress.lastVersionRead }}; v{{ latest }} is now available.
@@ -362,7 +407,7 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
       </ElfAlert>
 
       <!-- Tablets: the existing tabs. The text stays mounted so coming back keeps your place. -->
-      <ElfTabs v-model="view" class="mt-5 hidden md:block lg:hidden">
+      <ElfTabs v-model="view" class="mt-6 hidden md:block lg:hidden">
         <ElfTabsList aria-label="Lesson sections" class="w-full">
           <ElfTabsTrigger value="read" class="min-h-11 flex-1">Read</ElfTabsTrigger>
           <ElfTabsTrigger value="quiz" class="min-h-11 flex-1"><Lightbulb class="size-4" />Quiz</ElfTabsTrigger>
@@ -370,17 +415,17 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
         </ElfTabsList>
       </ElfTabs>
 
-      <div v-show="mode !== 'tablet' || view === 'read'" class="mt-5 md:mt-6">
-        <div class="mb-4"><LessonRefresher :project="projectSlug" :lesson="lessonSlug" /></div>
+      <div v-show="mode !== 'tablet' || view === 'read'" class="mt-6 border-t pt-7 md:mt-7">
+        <LessonRefresher ref="refresher" :project="projectSlug" :lesson="lessonSlug" />
 
-        <article ref="article" class="reader mx-auto" :style="readerCssVars">
+        <article ref="article" class="reader" data-lesson-article>
           <ClientOnly>
             <ElfMarkdown :source="source" code-block />
             <template #fallback><ElfSkeleton class="h-64 w-full" /></template>
           </ClientOnly>
         </article>
 
-        <div class="mx-auto mt-10 max-w-[var(--reader-measure,65ch)]" :style="readerCssVars">
+        <div class="mt-12">
           <LessonFinish
             :finished="finished"
             :has-update="hasUpdate"
@@ -391,52 +436,45 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
             :is-latest="isLatest"
             @finish="finish"
             @quiz="openTool('quiz')"
+            @feedback="openGeneral"
           />
         </div>
 
-        <div v-if="hasMedia" class="mt-12 flex flex-col gap-8">
+        <div v-if="hasMedia" class="mt-12 flex flex-col gap-10 border-t pt-8">
           <section v-if="fm.videos.length" class="flex flex-col gap-3" aria-labelledby="vid-h">
             <h2 id="vid-h" class="text-lg font-semibold">Videos</h2>
-            <div class="grid gap-4 sm:grid-cols-2 xl:max-w-4xl"><YoutubeEmbed v-for="v in fm.videos" :key="v.url" v-bind="v" /></div>
+            <div class="grid gap-5"><YoutubeEmbed v-for="v in fm.videos" :key="v.url" v-bind="v" /></div>
           </section>
 
           <section v-if="fm.html.length" class="flex flex-col gap-2" aria-labelledby="html-h">
             <h2 id="html-h" class="text-lg font-semibold">Interactive pages</h2>
-            <div class="flex flex-wrap gap-2">
-              <ElfButton v-for="h in fm.html" :key="h.file" variant="outline" class="min-h-11 justify-start" @click="openPage(h, $event)"><ExternalLink />{{ h.title }}</ElfButton>
+            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <ElfButton v-for="h in fm.html" :key="h.file" variant="outline" class="h-auto min-h-11 justify-start whitespace-normal py-2 text-left" @click="openPage(h, $event)"><ExternalLink />{{ h.title }}</ElfButton>
             </div>
           </section>
 
-          <section v-if="fm.sources.length" class="flex flex-col gap-2" aria-labelledby="src-h">
+          <section v-if="fm.sources.length" class="flex flex-col gap-1" aria-labelledby="src-h">
             <h2 id="src-h" class="text-lg font-semibold">Sources</h2>
             <ul class="flex flex-col text-sm">
               <li v-for="s in fm.sources" :key="s.url">
-                <a :href="s.url" target="_blank" rel="noopener noreferrer nofollow" class="inline-flex min-h-11 items-center text-primary underline underline-offset-4">{{ s.title }}</a>
+                <a :href="s.url" target="_blank" rel="noopener noreferrer nofollow" class="inline-flex min-h-11 items-center break-words text-primary underline underline-offset-4">{{ s.title }}</a>
               </li>
             </ul>
           </section>
         </div>
 
-        <section class="mt-12 flex flex-col gap-3" aria-labelledby="fb-h">
-          <h2 id="fb-h" class="text-lg font-semibold">Open feedback <span v-if="feedback.length" class="text-sm font-normal text-muted-foreground">({{ feedback.length }})</span></h2>
-          <p v-if="!feedback.length" class="max-w-prose text-sm text-muted-foreground">
-            None yet. Select text and choose “I didn't get this”, or leave general feedback above.
-          </p>
-          <ul v-else class="flex max-w-3xl flex-col gap-2">
-            <li v-for="f in feedback" :key="f.id" class="pop-in">
-              <ElfCard>
-                <ElfCardContent class="flex flex-col gap-2 py-3 text-sm">
-                  <div class="flex items-center gap-2">
-                    <ElfBadge variant="secondary">{{ FEEDBACK_LABEL[f.kind] ?? f.kind }}</ElfBadge>
-                    <span class="text-xs text-muted-foreground">v{{ f.version }} · {{ formatDateTime(f.createdAt) }}</span>
-                  </div>
-                  <blockquote v-if="f.quote" class="border-l-2 pl-3 text-muted-foreground">{{ f.quote }}</blockquote>
-                  <p v-if="f.comment">{{ f.comment }}</p>
-                </ElfCardContent>
-              </ElfCard>
+        <section v-if="feedback.length" class="mt-12 flex flex-col gap-4 border-t pt-8" aria-labelledby="fb-h">
+          <h2 id="fb-h" class="text-lg font-semibold">Open feedback <span class="text-sm font-normal text-muted-foreground">({{ feedback.length }})</span></h2>
+          <ul class="flex flex-col gap-5">
+            <li v-for="f in feedback" :key="f.id" class="pop-in flex flex-col gap-1.5 text-sm">
+              <p class="text-xs text-muted-foreground"><span class="font-medium text-foreground">{{ FEEDBACK_LABEL[f.kind] ?? f.kind }}</span> · v{{ f.version }} · {{ formatDateTime(f.createdAt) }}</p>
+              <blockquote v-if="f.quote" class="border-l-2 pl-3 text-muted-foreground">{{ f.quote }}</blockquote>
+              <p v-if="f.comment">{{ f.comment }}</p>
             </li>
           </ul>
+          <p class="text-xs text-muted-foreground">The agent reads these when it revises the lesson.</p>
         </section>
+        <p v-else class="mt-8 text-sm text-muted-foreground">Select text to say what you did not get; the agent rewrites the lesson from your notes.</p>
       </div>
 
       <!-- Mounted on first visit and then only hidden, so quiz progress and the chat draft survive switching tabs. -->
@@ -444,14 +482,29 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
       <div v-if="mode === 'tablet' && tabsSeen.ask" v-show="view === 'ask'" class="mt-6"><LessonChat v-model:quote="chatQuote" :project="projectSlug" :lesson="lessonSlug" /></div>
     </div>
 
-    <!-- Desktop: quiz and tutor beside the text, with a way to collapse them. -->
+    <!-- Desktop: the tools are a quiet strip beside the text; Quiz and Ask open a panel in its place. -->
+    <div v-if="mode === 'desktop' && !panelOpen" class="sticky top-24 flex w-[4.5rem] shrink-0 flex-col gap-1">
+      <template v-if="outline.items.value.length > 1">
+        <ElfButton variant="ghost" class="hidden h-auto flex-col gap-1 py-2.5 text-xs font-normal text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground xl:flex" :aria-pressed="!outlineHidden" @click="toggleOutline"><List />Contents</ElfButton>
+        <ElfPopover v-model:open="stripContents">
+          <ElfPopoverTrigger as-child>
+            <ElfButton variant="ghost" class="h-auto flex-col gap-1 py-2.5 text-xs font-normal text-muted-foreground xl:hidden" aria-label="On this page"><List />Contents</ElfButton>
+          </ElfPopoverTrigger>
+          <ElfPopoverContent side="left" align="start" class="max-h-[70svh] w-80 overflow-y-auto">
+            <LessonOutline :items="outline.items.value" :active="outline.active.value" @go="(id) => { stripContents = false; outline.go(id) }" />
+          </ElfPopoverContent>
+        </ElfPopover>
+      </template>
+      <ElfButton v-if="questionCount > 0 && isLatest" variant="ghost" class="h-auto flex-col gap-1 py-2.5 text-xs font-normal text-muted-foreground" aria-label="Quiz" @click="openTool('quiz')"><Lightbulb />Quiz</ElfButton>
+      <ElfButton variant="ghost" class="h-auto flex-col gap-1 py-2.5 text-xs font-normal text-muted-foreground" aria-label="Ask" @click="openTool('ask')"><CircleHelp />Ask</ElfButton>
+    </div>
     <aside
       v-if="mode === 'desktop' && panelUsed"
       v-show="panelOpen"
       aria-label="Quiz and tutor"
-      class="sticky top-20 flex h-[calc(100svh-6rem)] w-[26rem] shrink-0 flex-col rounded-2xl border bg-card xl:w-[30rem]"
+      class="sticky top-20 flex h-[calc(100svh-6rem)] w-[26rem] shrink-0 flex-col rounded-2xl border bg-card xl:w-[29rem]"
     >
-      <div class="flex items-center justify-between gap-2 border-b px-4 py-2">
+      <div class="flex items-center justify-between gap-2 border-b px-4 py-1.5">
         <h2 class="text-sm font-semibold">Quiz and tutor</h2>
         <ElfButton variant="ghost" size="icon" class="size-10" aria-label="Collapse the panel" @click="closeTool"><PanelRightClose /></ElfButton>
       </div>

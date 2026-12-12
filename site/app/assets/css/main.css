@@ -22,6 +22,9 @@ body {
   outline-offset: 2px;
 }
 
+/* The command palette's input draws its own ring inside the dialog. */
+[data-slot='command-input']:focus-visible { outline: none; }
+
 /* ---- page and state transitions ---------------------------------------------------------------------------- */
 @keyframes edo-page-in {
   from { opacity: 0; transform: translateY(6px); }
@@ -67,7 +70,6 @@ body {
 .reader {
   font-size: var(--reader-size, 1.0625rem);
   line-height: 1.72;
-  max-width: var(--reader-measure, 65ch);
   overflow-wrap: break-word;
   hyphens: manual;
   text-wrap: pretty;
@@ -83,7 +85,7 @@ body {
 .reader :where(h2) { font-size: 1.38em; margin-top: 2.1em; margin-bottom: 0.55em; padding-top: 0.15em; }
 .reader :where(h3) { font-size: 1.14em; margin-top: 1.7em; margin-bottom: 0.4em; }
 .reader :where(h4) { font-size: 1em; margin-top: 1.4em; margin-bottom: 0.3em; }
-.reader > :first-child { margin-top: 0; }
+.reader :where(.elf-prose) > :first-child { margin-top: 0; }
 .reader :where(p, ul, ol, blockquote, pre, table, figure, .elf-md-table) { margin-block: 1.05em; }
 .reader :where(h2 + p, h3 + p, h4 + p) { margin-top: 0; }
 .reader :where(ul, ol) { padding-left: 1.45em; }
@@ -124,15 +126,26 @@ body {
 .reader :where(.elf-md-table) { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--elf-border); border-radius: 0.5rem; }
 .reader :where(.elf-md-table table) { margin: 0; }
 .reader :where(table) { border-collapse: collapse; width: 100%; font-size: 0.92em; line-height: 1.5; }
-.reader :where(th, td) { border-bottom: 1px solid var(--elf-border); padding: 0.55em 0.8em; text-align: left; min-width: 6.5rem; vertical-align: top; }
+.reader :where(th, td) { border-bottom: 1px solid var(--elf-border); padding: 0.55em 0.8em; text-align: left; min-width: 8rem; vertical-align: top; overflow-wrap: normal; word-break: normal; }
 .reader :where(th) { background: var(--elf-muted); font-weight: 600; white-space: nowrap; }
 .reader :where(tr:last-child td) { border-bottom: 0; }
 .reader :where(hr) { border-color: var(--elf-border); margin-block: 2em; }
 
+/* The reader column: header, text, end-of-lesson card, media and feedback all live in this one measure.
+   `ch` follows the font size of the element that sets it, so the column carries the reader's text size too. */
+.reader-col {
+  font-size: var(--reader-size, 1.0625rem);
+  max-width: var(--reader-measure, 68ch);
+  margin-inline: auto;
+  width: 100%;
+}
 /* Tablets get a slightly wider measure: the screen has room and short lines waste it. */
 @media (min-width: 768px) and (max-width: 1023px) {
-  .reader { max-width: calc(var(--reader-measure, 65ch) * 1.12); }
+  .reader-col { max-width: calc(var(--reader-measure, 68ch) * 1.12); }
 }
+/* Code blocks keep their own padding; the prose margin must not add dead space inside the frame. */
+.reader [data-slot='code-block-pre'] { margin: 0; }
+.reader :where(h1, h2, h3, h4) { scroll-margin-top: 5.5rem; }
 .reader :where(td code, th code) { white-space: nowrap; }
 
 /* Horizontal chip rows scroll by swipe; the bar itself is noise. */

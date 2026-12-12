@@ -18,6 +18,11 @@ export function claudeSetup(): { client: ClaudeClient; model: string } | null {
   return { client: cached.client, model: (process.env.EDO_CLAUDE_MODEL || cfg.edoClaudeModel || DEFAULT_MODEL).trim() }
 }
 
+/** Anthropic's server-side web search for the tutor. Off unless EDO_TUTOR_WEB_SEARCH=1 (it bills per search on top of tokens). */
+export function tutorWebSearch(): boolean {
+  return (process.env.EDO_TUTOR_WEB_SEARCH || '').trim() === '1'
+}
+
 export function aiEnabled(): boolean {
   return claudeSetup() !== null
 }

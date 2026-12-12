@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Copy, KeyRound } from '@lucide/vue'
+import { BookOpen, Check, Copy, KeyRound, LogOut } from '@lucide/vue'
 
 useHead({ title: 'Settings · edo' })
 
@@ -50,6 +50,12 @@ watch(showKey, (open) => {
   if (!open) setTimeout(() => { if (!showKey.value) newKey.value = null }, 250)
 })
 
+const supabase = useSupabaseClient()
+async function signOut() {
+  await supabase.auth.signOut()
+  await navigateTo('/login', { replace: true })
+}
+
 async function revoke() {
   const k = revoking.value
   if (!k) return
@@ -64,7 +70,7 @@ async function revoke() {
 </script>
 
 <template>
-  <div class="flex max-w-3xl flex-col gap-8">
+  <div class="mx-auto flex max-w-3xl flex-col gap-10">
     <PageHeader title="Settings" :description="me.data.value ? `Signed in as ${me.data.value.email}.` : undefined" />
 
     <section class="flex flex-col gap-4" aria-labelledby="keys-h">
@@ -99,25 +105,37 @@ async function revoke() {
           <ElfEmptyDescription>Create a key above, then run <code>edo login</code> in your terminal.</ElfEmptyDescription>
         </ElfEmptyHeader>
       </ElfEmpty>
-      <ul v-else class="stagger flex flex-col gap-2">
-        <li v-for="k in data.keys" :key="k.id">
-          <ElfCard>
-            <ElfCardContent class="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="truncate font-medium">{{ k.name }}</span>
-                  <ElfBadge v-if="k.revokedAt" variant="destructive">Revoked</ElfBadge>
-                </div>
-                <p class="text-xs text-muted-foreground">
-                  <code>{{ k.prefix }}…</code> · created {{ formatDate(k.createdAt) }} ·
-                  {{ k.lastUsedAt ? `last used ${formatDateTime(k.lastUsedAt)}` : 'never used' }}
-                </p>
-              </div>
-              <ElfButton v-if="!k.revokedAt" variant="outline" class="min-h-11" @click="revoking = k; confirmOpen = true">Revoke</ElfButton>
-            </ElfCardContent>
-          </ElfCard>
+      <ul v-else class="stagger flex flex-col divide-y border-y">
+        <li v-for="k in data.keys" :key="k.id" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="truncate font-medium">{{ k.name }}</span>
+              <ElfBadge v-if="k.revokedAt" variant="destructive">Revoked</ElfBadge>
+            </div>
+            <p class="text-xs text-muted-foreground">
+              <code>{{ k.prefix }}…</code> · created {{ formatDate(k.createdAt) }} ·
+              {{ k.lastUsedAt ? `last used ${formatDateTime(k.lastUsedAt)}` : 'never used' }}
+            </p>
+          </div>
+          <ElfButton v-if="!k.revokedAt" variant="ghost" class="-mr-3 min-h-11 text-destructive-text" @click="revoking = k; confirmOpen = true">Revoke</ElfButton>
         </li>
       </ul>
+    </section>
+
+    <section class="flex flex-col gap-4" aria-labelledby="app-h">
+      <h2 id="app-h" class="text-lg font-semibold">This device</h2>
+      <div class="flex flex-col divide-y border-y">
+        <div class="flex items-center justify-between gap-4 py-3">
+          <div><p class="font-medium">Theme</p><p class="text-sm text-muted-foreground">Colours for every page.</p></div>
+          <ElfThemeSwitcher class="w-40" />
+        </div>
+        <NuxtLink to="/guide" class="flex min-h-14 items-center gap-4 py-3 transition-colors hover:text-primary">
+          <span class="flex items-center gap-3"><BookOpen class="size-5 text-muted-foreground" /><span><span class="block font-medium">Guide</span><span class="block text-sm text-muted-foreground">How lessons, quizzes and review work.</span></span></span>
+        </NuxtLink>
+        <button type="button" class="flex min-h-14 items-center gap-3 py-3 text-left transition-colors hover:text-primary" @click="signOut">
+          <LogOut class="size-5 text-muted-foreground" /><span class="font-medium">Sign out</span>
+        </button>
+      </div>
     </section>
 
     <ElfDialog v-model:open="showKey">

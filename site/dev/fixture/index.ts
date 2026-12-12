@@ -36,6 +36,15 @@ export function fixtureClient(): any {
           const blob = files.get(path)
           return blob ? { data: blob, error: null } : { data: null, error: { message: 'not found' } }
         },
+        // Chat images (the user's own prefix only, like the storage policies).
+        upload: async (path: string, body: Uint8Array, opts?: { contentType?: string }) => {
+          files.set(path, new Blob([body as BlobPart], { type: opts?.contentType ?? 'application/octet-stream' }))
+          return { data: { path }, error: null }
+        },
+        remove: async (paths: string[]) => {
+          for (const p of paths) files.delete(p)
+          return { data: [], error: null }
+        },
       }),
     },
   }

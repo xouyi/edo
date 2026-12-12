@@ -36,7 +36,7 @@ async function more() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-5">
+  <div class="flex flex-col gap-6">
     <PageHeader v-if="status === 'pending' || error || !questions.length" title="Review" description="Questions from lessons you finished that are due now, oldest first." />
 
     <div v-if="status === 'pending'" class="mx-auto flex w-full max-w-2xl flex-col gap-4" aria-busy="true">
@@ -70,8 +70,8 @@ async function more() {
       <template #done="{ missed }">
         <section v-if="missed.length" aria-labelledby="repeat-h" class="flex flex-col gap-2">
           <h3 id="repeat-h" class="flex items-center gap-2 text-sm font-semibold"><RotateCcw class="size-4" />To repeat ({{ missed.length }})</h3>
-          <ul class="flex flex-col gap-2">
-            <li v-for="m in missed" :key="m.id" class="rounded-lg border p-3 text-sm">
+          <ul class="flex flex-col">
+            <li v-for="m in missed" :key="m.id" class="border-b py-3 text-sm last:border-b-0">
               <p class="font-medium leading-snug">{{ m.prompt }}</p>
               <NuxtLink v-if="itemOf(m.id)" :to="`/projects/${itemOf(m.id)!.project.slug}/${itemOf(m.id)!.lesson.slug}`" class="mt-1 inline-flex min-h-11 items-center text-primary underline underline-offset-4">{{ itemOf(m.id)!.lesson.title }}</NuxtLink>
             </li>
@@ -81,7 +81,7 @@ async function more() {
         <p v-else class="text-sm text-muted-foreground">Everything right. Those questions come back later, a little further apart.</p>
 
         <p v-if="finishedOnce && summary?.nextDueAt" class="flex items-center gap-2 text-sm text-muted-foreground"><CalendarClock class="size-4" />Next question due {{ formatDateTime(summary.nextDueAt) }}</p>
-        <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+        <div class="mt-2 flex flex-col gap-2 sm:flex-row sm:justify-center">
           <ElfButton v-if="(summary?.due ?? 0) > 0" size="lg" class="min-h-12" @click="more">Next session ({{ summary?.due }} left)</ElfButton>
           <ElfButton as-child size="lg" :variant="(summary?.due ?? 0) > 0 ? 'outline' : 'default'" class="min-h-12"><NuxtLink to="/">Back to Today</NuxtLink></ElfButton>
         </div>

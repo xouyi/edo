@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleCheck, Clock, MessageSquareText, RefreshCw } from '@lucide/vue'
+import { CircleCheck, MessageSquareText, RefreshCw } from '@lucide/vue'
 
 const props = defineProps<{
   to: string
@@ -20,37 +20,38 @@ const props = defineProps<{
   dim?: boolean
 }>()
 const statusText = computed(() => (props.updated ? 'Updated since you finished it' : props.status === 'done' ? 'Done' : props.status === 'reading' ? `Reading, ${Math.round((props.scroll ?? 0) * 100)}% read` : 'Unread'))
+// Meta is quiet inline text: one line, cut by decision (the tags go last, so they are what gets cut).
+const meta = computed(() => [
+  `${props.minutes} min`,
+  props.level ? (LEVEL_LABEL[props.level] ?? props.level) : '',
+  props.kind ? (KIND_LABEL[props.kind] ?? props.kind) : '',
+  props.version > 1 ? `v${props.version}` : '',
+  ...(props.tags ?? []),
+].filter(Boolean))
 </script>
 
 <template>
-  <ElfCard as="article" :class="['relative h-full transition-[colors,transform] hover:border-primary/50 active:scale-[0.99] motion-reduce:transition-none', dim && 'opacity-60']">
-    <ElfCardContent class="flex gap-3 py-4">
-      <!-- Status at a glance: the same three shapes everywhere. -->
-      <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center" role="img" :aria-label="statusText">
-        <RefreshCw v-if="updated" class="size-5 text-info-text" />
-        <CircleCheck v-else-if="status === 'done'" class="size-6 text-success-text" />
-        <ProgressRing v-else-if="status === 'reading'" :value="Math.max(scroll ?? 0, 0.08) * 100" :max="100" :size="24" :stroke="4" label="Reading progress" />
-        <span v-else class="size-5 rounded-full border-2 border-muted-foreground/50" />
-      </span>
-      <div class="flex min-w-0 flex-1 flex-col gap-2">
-        <div v-if="project" class="text-xs text-muted-foreground">{{ project }}</div>
-        <h3 class="text-base font-semibold leading-snug">
-          <NuxtLink :to="to" class="after:absolute after:inset-0">{{ title }}</NuxtLink>
-        </h3>
-        <p v-if="summary" class="line-clamp-2 text-sm text-muted-foreground">{{ summary }}</p>
-        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-          <ElfBadge v-if="updated" variant="info">Updated</ElfBadge>
-          <ElfBadge v-else-if="status === 'reading'" variant="warning">Reading<template v-if="scroll"> · {{ Math.round(scroll * 100) }}%</template></ElfBadge>
-          <ElfBadge v-else-if="status === 'done'" variant="success">Done</ElfBadge>
-          <ElfBadge variant="outline"><Clock class="size-3" />{{ minutes }} min</ElfBadge>
-          <ElfBadge v-if="level" variant="secondary">{{ LEVEL_LABEL[level] ?? level }}</ElfBadge>
-          <ElfBadge v-if="kind" variant="secondary">{{ KIND_LABEL[kind] ?? kind }}</ElfBadge>
-          <ElfBadge variant="outline">v{{ version }}</ElfBadge>
-          <ElfBadge v-for="t in tags ?? []" :key="t" variant="outline">{{ t }}</ElfBadge>
-          <ElfBadge v-if="openFeedback" variant="outline" :aria-label="`${openFeedback} open feedback`"><MessageSquareText class="size-3" />{{ openFeedback }}</ElfBadge>
-          <span v-if="total" class="ml-auto text-muted-foreground">{{ total }} min total</span>
-        </div>
-      </div>
-    </ElfCardContent>
-  </ElfCard>
+  <li class="relative -mx-3 flex gap-3.5 rounded-xl px-3 py-3.5 not-first:before:absolute not-first:before:inset-x-3 not-first:before:top-0 not-first:before:border-t not-first:before:border-border/70 not-first:before:content-[''] transition-colors hover:bg-accent/60 active:bg-accent motion-reduce:transition-none md:py-4" :class="dim && 'opacity-60'">
+    <!-- Status at a glance: the same three shapes everywhere. -->
+    <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center" role="img" :aria-label="statusText">
+      <RefreshCw v-if="updated" class="size-5 text-info-text" />
+      <CircleCheck v-else-if="status === 'done'" class="size-5 text-success-text" />
+      <ProgressRing v-else-if="status === 'reading'" :value="Math.max(scroll ?? 0, 0.08) * 100" :max="100" :size="22" :stroke="4" label="Reading progress" />
+      <span v-else class="size-[1.15rem] rounded-full border-2 border-muted-foreground/40" />
+    </span>
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
+      <p v-if="project" class="truncate text-xs text-muted-foreground">{{ project }}</p>
+      <h3 class="text-pretty text-base font-semibold leading-snug">
+        <NuxtLink :to="to" class="rounded-sm after:absolute after:inset-0 focus-visible:outline-offset-4">{{ title }}</NuxtLink>
+      </h3>
+      <p v-if="summary" class="line-clamp-2 text-sm text-muted-foreground md:line-clamp-1">{{ summary }}</p>
+      <p class="flex items-center gap-x-1.5 pt-0.5 text-xs text-muted-foreground">
+        <ElfBadge v-if="updated" variant="info" class="shrink-0">Updated</ElfBadge>
+        <ElfBadge v-else-if="status === 'reading'" variant="warning" class="shrink-0">Reading<template v-if="scroll"> · {{ Math.round(scroll * 100) }}%</template></ElfBadge>
+        <span class="min-w-0 truncate">{{ meta.join(' · ') }}</span>
+        <span v-if="openFeedback" class="inline-flex shrink-0 items-center gap-1" :aria-label="`${openFeedback} open feedback`"><MessageSquareText class="size-3.5" />{{ openFeedback }}</span>
+        <span v-if="total" class="ml-auto shrink-0 tabular-nums">{{ total }} min in</span>
+      </p>
+    </div>
+  </li>
 </template>

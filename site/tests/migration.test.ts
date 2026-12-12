@@ -170,7 +170,7 @@ describe('schema edo: privileges', () => {
     await applyMigrations(empty)
     const done = await empty.query<any>('select name from edo.schema_migrations order by name')
     expect(done.rows.map((r) => r.name)).toEqual(migrationFiles().map((f) => f.name))
-    expect(migrationFiles()).toHaveLength(2)
+    expect(migrationFiles()).toHaveLength(3)
     // nothing landed outside edo (storage bucket and policy aside)
     const strays = await empty.query<any>(
       `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace

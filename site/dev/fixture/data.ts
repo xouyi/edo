@@ -207,6 +207,7 @@ export function buildFixture(): FixtureStore {
         quiz_cards: () => ({ due_at: null, interval_days: 0, ease: 2.5, reps: 0, lapses: 0, active: true }),
         api_keys: () => ({ last_used_at: null, revoked_at: null }),
         projects: () => ({ description: '', language: 'en' }),
+        chat_messages: () => ({ quotes: [], images: [], activity: [] }),
       },
       // The database trigger from the review_scheduling migration: finishing a lesson schedules its cards.
       afterWrite(d, table, rows) {

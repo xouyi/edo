@@ -7,8 +7,8 @@ export const TEXT_SIZES = [
 ] as const
 export const LINE_WIDTHS = [
   { id: 'narrow', label: 'Narrow', ch: 54 },
-  { id: 'normal', label: 'Normal', ch: 65 },
-  { id: 'wide', label: 'Wide', ch: 78 },
+  { id: 'normal', label: 'Normal', ch: 68 },
+  { id: 'wide', label: 'Wide', ch: 80 },
 ] as const
 export type LineWidth = (typeof LINE_WIDTHS)[number]['id']
 export interface ReaderPrefs { size: number; width: LineWidth }
@@ -30,7 +30,7 @@ export function parseReaderPrefs(raw: string | null | undefined): ReaderPrefs {
 export function readerStyle(p: ReaderPrefs): Record<string, string> {
   return {
     '--reader-size': `${TEXT_SIZES[p.size]?.rem ?? 1.0625}rem`,
-    '--reader-measure': `${LINE_WIDTHS.find((w) => w.id === p.width)?.ch ?? 65}ch`,
+    '--reader-measure': `${LINE_WIDTHS.find((w) => w.id === p.width)?.ch ?? 68}ch`,
   }
 }
 

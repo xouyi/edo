@@ -4,13 +4,12 @@
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-function tutorAnswer(params: any): string {
-  const last = String(params.messages?.at(-1)?.content ?? '')
-  const quoted = /^From the lesson:\n> (.+?)\n\n/s.exec(last)?.[1]
-  const intro = quoted
-    ? `You asked about the passage "${quoted.slice(0, 90)}${quoted.length > 90 ? '…' : ''}".`
-    : 'Good question.'
-  return `${intro} In short: a request gets its own **context object**, and everything that runs for that request reads it from there instead of from a shared variable.
+function plainText(c: any): string {
+  if (typeof c === 'string') return c
+  return (Array.isArray(c) ? c : []).filter((b) => b.type === 'text').map((b) => b.text).join('\n')
+}
+
+const DEFAULT_ANSWER = (quoted?: string) => `${quoted ? `About "${quoted.slice(0, 80)}${quoted.length > 80 ? '…' : ''}": ` : 'Good question. '}In short: a request gets its own **context object**, and everything that runs for that request reads it from there instead of from a shared variable.
 
 Here is the smallest version of the idea:
 
@@ -26,11 +25,111 @@ export const currentRequestId = () => store.getStore()?.requestId
 
 A few things to keep in mind:
 
-- The store follows \`await\` automatically, so you do not pass it as an argument.
+- The store follows \`await\` automatically, so you do not pass it as an argument. The lesson says [AsyncLocalStorage keeps a value that is tied to the chain of asynchronous calls](#passage).
 - Two requests that overlap never see each other's value.
 - Outside \`run()\`, \`getStore()\` returns \`undefined\`, so handle that case.
 
+| Where | \`getStore()\` |
+| --- | --- |
+| inside \`run()\` | the context |
+| outside \`run()\` | \`undefined\` |
+
 The lesson does not cover performance, but in general the overhead is small for a router like this one.`
+
+type Block = { type: 'text'; text: string } | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+
+interface Turn {
+  text: string
+  quotes: string[]
+  images: number
+  imageBytes: number
+  /** tool_use names already answered in this turn, with their result text */
+  done: { name: string; result: string }[]
+}
+
+/** What the learner asked in this turn and which tools were already run (the fake only needs the last real user message onward). */
+function turnOf(messages: any[]): Turn {
+  let start = -1
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m.role === 'user' && !(Array.isArray(m.content) && m.content.some((b: any) => b.type === 'tool_result'))) { start = i; break }
+  }
+  const content = messages[start]?.content
+  const blocks: any[] = Array.isArray(content) ? content : [{ type: 'text', text: String(content ?? '') }]
+  const quoteBlock = blocks.find((b) => b.type === 'text' && String(b.text).startsWith('<quoted_lesson_passages>'))
+  const quotes = quoteBlock ? [...String(quoteBlock.text).matchAll(/<quote>([\s\S]*?)<\/quote>/g)].map((m) => m[1]!) : []
+  const imgs = blocks.filter((b) => b.type === 'image')
+  const textBlocks = blocks.filter((b) => b.type === 'text' && b !== quoteBlock && !String(b.text).startsWith('('))
+  const done: Turn['done'] = []
+  const names = new Map<string, string>()
+  for (const m of messages.slice(start + 1)) {
+    const parts: any[] = Array.isArray(m.content) ? m.content : []
+    if (m.role === 'assistant') {
+      for (const b of parts) if (b.type === 'tool_use') names.set(b.id, b.name)
+    } else {
+      for (const b of parts) if (b.type === 'tool_result') done.push({ name: names.get(b.tool_use_id) ?? '', result: plainText(b.content) })
+    }
+  }
+  return { text: textBlocks.map((b) => b.text).join('\n'), quotes, images: imgs.length, imageBytes: imgs.reduce((n, b) => n + Math.round((b.source?.data?.length ?? 0) * 0.75), 0), done }
+}
+
+/** The canned tutor: picks a behaviour from the wording of the question so every feature can be tried without a key. */
+function script(params: any): { text: string; tool?: { name: string; input: Record<string, unknown> } } {
+  const t = turnOf(params.messages ?? [])
+  const q = t.text.toLowerCase()
+  const ran = (n: string) => t.done.find((d) => d.name === n)
+  if (t.images && !t.done.length) {
+    const kb = Math.max(1, Math.round(t.imageBytes / 1024))
+    return { text: `I can see ${t.images > 1 ? `${t.images} images` : 'the image'} you attached (about ${kb} KB${t.images > 1 ? ' in total' : ''}). In the real tutor I would read it now; this is the canned fixture, so I can only confirm it arrived.\n\nIf it is a screenshot of code or an error, paste the text too and I will explain it against this lesson.` }
+  }
+  if (/\bquiz\b|test me/.test(q)) {
+    if (!ran('quiz_me')) return { text: 'Sure, here is one on what we just covered.', tool: { name: 'quiz_me', input: { focus: t.quotes[0] ?? 'the main idea of the lesson' } } }
+    return { text: 'Take your time. I will grade it when you answer.' }
+  }
+  if (/tell (the|my) agent|unclear|send this|save (a )?note|does not make sense|did not get/.test(q)) {
+    if (!ran('save_note')) return { text: '', tool: { name: 'save_note', input: { kind: 'confused', quote: t.quotes[0] ?? '', comment: `The learner found this unclear: ${(t.quotes[0] ?? t.text).slice(0, 160)}. A simpler explanation with a small example would help.` } } }
+    return { text: 'Done, I saved that for your agent. It will see it the next time it revises this lesson, and you can undo it below.' }
+  }
+  if (/new lesson|request a lesson|another lesson on/.test(q)) {
+    if (!ran('request_lesson')) return { text: '', tool: { name: 'request_lesson', input: { topic: 'Cancelling in-flight requests with AbortSignal', why: 'It came up while talking about request context and timeouts.' } } }
+    return { text: 'Requested. Your agent will see it with the rest of your feedback.' }
+  }
+  if (/read next|other lessons|related|search|connect|builds on|what next/.test(q)) {
+    if (!ran('search_lessons')) return { text: '', tool: { name: 'search_lessons', input: { query: 'middleware context request' } } }
+    const found = (() => { try { return JSON.parse(/<search_results[^>]*>\n([\s\S]*?)\n<\/search_results>/.exec(ran('search_lessons')!.result)?.[1] ?? '[]') as { project: string; lesson: string; title: string; path: string; current?: boolean }[] } catch { return [] } })()
+    const pick = found.find((f) => !f.current)
+    if (!ran('read_lesson')) return pick ? { text: '', tool: { name: 'read_lesson', input: { project: pick.project, lesson: pick.lesson } } } : { text: 'None of your other lessons covers this yet. I can ask your agent for one if you like.' }
+    return { text: `This lesson builds on [${pick?.title ?? 'another lesson'}](${pick?.path ?? '/projects'}): that one shows how a request travels through the chain, and this one is about what travels *with* it.\n\nA good order: read that one first, then come back to [the part about the chain of asynchronous calls](#passage).` }
+  }
+  return { text: DEFAULT_ANSWER(t.quotes[0]) }
+}
+
+function streamOf(params: any, opts?: { signal?: AbortSignal }) {
+  const { text, tool } = script(params)
+  const id = `toolu_${Math.random().toString(36).slice(2, 10)}`
+  const content: Block[] = []
+  if (text) content.push({ type: 'text', text })
+  if (tool) content.push({ type: 'tool_use', id, name: tool.name, input: tool.input })
+  const chunks = text.match(/[\s\S]{1,14}/g) ?? []
+  const noTools = params.tool_choice?.type === 'none'
+  return {
+    async *[Symbol.asyncIterator]() {
+      await sleep(450)
+      for (const c of chunks) {
+        if (opts?.signal?.aborted) return
+        await sleep(30)
+        yield { type: 'content_block_delta', delta: { type: 'text_delta', text: c } }
+      }
+      if (tool && !noTools) {
+        await sleep(250)
+        yield { type: 'content_block_start', content_block: { type: 'tool_use', id, name: tool.name } }
+        await sleep(350)
+      }
+    },
+    async finalMessage() {
+      return { stop_reason: tool && !noTools ? 'tool_use' : 'end_turn', content: noTools ? content.filter((b) => b.type === 'text') : content, usage: { output_tokens: Math.ceil(text.length / 4) } }
+    },
+  }
 }
 
 const SUMMARY = `- A request gets its own context; handlers read it instead of using shared state.
@@ -82,24 +181,7 @@ function message(text: string): any {
 export function fakeClaude(): any {
   return {
     messages: {
-      stream(params: any, opts?: { signal?: AbortSignal }) {
-        const text = tutorAnswer(params)
-        const chunks = text.match(/[\s\S]{1,14}/g) ?? []
-        const stream = {
-          async *[Symbol.asyncIterator]() {
-            await sleep(500)
-            for (const c of chunks) {
-              if (opts?.signal?.aborted) return
-              await sleep(35)
-              yield { type: 'content_block_delta', delta: { type: 'text_delta', text: c } }
-            }
-          },
-          async finalMessage() {
-            return { stop_reason: 'end_turn' }
-          },
-        }
-        return stream
-      },
+      stream: streamOf,
       async create(params: any) {
         await sleep(700)
         const schema = params.output_config?.format?.schema

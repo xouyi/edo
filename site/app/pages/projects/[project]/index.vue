@@ -39,7 +39,7 @@ function clear() { query.value = ''; statusFilter.value = 'all'; tagFilter.value
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="mx-auto flex max-w-4xl flex-col gap-6 md:gap-7">
     <ElfBreadcrumb class="hidden md:block">
       <ElfBreadcrumbList>
         <ElfBreadcrumbItem><ElfBreadcrumbLink as-child><NuxtLink to="/projects">Projects</NuxtLink></ElfBreadcrumbLink></ElfBreadcrumbItem>
@@ -49,23 +49,23 @@ function clear() { query.value = ''; statusFilter.value = 'all'; tagFilter.value
     </ElfBreadcrumb>
 
     <template v-if="status === 'pending'">
-      <div class="flex flex-col gap-3" aria-busy="true"><ElfSkeleton class="h-9 w-2/3" /><ElfSkeleton class="h-4 w-full max-w-md" /><ElfSkeleton class="h-2 w-full max-w-md" /></div>
+      <div class="flex flex-col gap-3" aria-busy="true"><ElfSkeleton class="h-9 w-2/3" /><ElfSkeleton class="h-4 w-full max-w-md" /><ElfSkeleton class="h-2 w-full max-w-xs" /></div>
       <ElfSkeleton class="h-11 w-full" />
-      <div class="grid grid-cols-1 gap-3 md:grid-cols-2"><LessonRowSkeleton v-for="i in 6" :key="i" /></div>
+      <div class="flex flex-col"><LessonRowSkeleton v-for="i in 5" :key="i" /></div>
     </template>
     <template v-else-if="data">
-      <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-4">
         <PageHeader :title="data.project.title" :description="data.project.description" />
-        <div class="flex max-w-md flex-col gap-1.5">
-          <ElfProgress :model-value="done" :max="Math.max(lessons.length, 1)" label="Project progress" />
-          <p class="text-sm text-muted-foreground">{{ done }} of {{ lessons.length }} lessons done<template v-if="minutesLeft"> · about {{ minutesLeft }} min left</template></p>
+        <div class="flex items-center gap-3">
+          <ElfProgress :model-value="done" :max="Math.max(lessons.length, 1)" size="sm" label="Project progress" class="max-w-48" />
+          <p class="text-sm text-muted-foreground"><span class="tabular-nums">{{ done }} of {{ lessons.length }}</span> lessons done<template v-if="minutesLeft"> · about {{ minutesLeft }} min left</template></p>
         </div>
       </div>
       <PushHelp v-if="!lessons.length" title="No lessons in this project yet" description="Ask your agent for a lesson, then upload it with edo push." />
       <template v-else>
-        <LessonFilters v-model:query="query" v-model:status="statusFilter" v-model:tag="tagFilter" :counts="counts" :tags="tags" class="md:max-w-2xl" />
+        <LessonFilters v-model:query="query" v-model:status="statusFilter" v-model:tag="tagFilter" :counts="counts" :tags="tags" />
         <p class="sr-only" role="status">{{ shown.length }} {{ shown.length === 1 ? 'lesson' : 'lessons' }} shown</p>
-        <div v-if="shown.length" class="stagger grid grid-cols-1 gap-3 md:grid-cols-2">
+        <ul v-if="shown.length" class="stagger -mt-2 flex flex-col">
           <LessonRow
             v-for="l in shown"
             :key="l.slug"
@@ -82,7 +82,7 @@ function clear() { query.value = ''; statusFilter.value = 'all'; tagFilter.value
             :scroll="l.scroll"
             :open-feedback="l.openFeedback"
           />
-        </div>
+        </ul>
         <ElfEmpty v-else>
           <ElfEmptyHeader>
             <ElfEmptyMedia variant="icon"><SearchX /></ElfEmptyMedia>

@@ -28,6 +28,7 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Single owner, c
    | `EDO_SECRET` | at least 32 random characters (`openssl rand -base64 32`). Seals practice questions into tokens; without it practice questions return a clear 503 |
    | `ANTHROPIC_API_KEY` | optional, server only. Open-answer grading, tutor, practice questions, refresher. Unset = AI features show a notice |
    | `EDO_CLAUDE_MODEL` | optional, default `claude-sonnet-5-5` |
+   | `EDO_TUTOR_WEB_SEARCH` | optional, `1` lets the tutor use Anthropic's server-side web search (off by default, billed per search, see "The tutor") |
 
 7. **Deploy**, then verify: `SUPABASE_URL=... SUPABASE_SERVICE_KEY=... EDO_ALLOWED_EMAILS=... edo site check` (the `edo` schema
    is exposed, the bucket exists, public sign-ups are off, the allow-list is set).
@@ -58,6 +59,36 @@ NITRO_PRESET=vercel bun run build   # Vercel output in .vercel/output (git-ignor
 
 The site is **not** part of the root Bun workspace: it has its own lockfile, and `@edo/format` is a copy installed from
 `file:../packages/format`: after changing `packages/format`, run `bun install` again here.
+
+## The tutor (Ask)
+
+The lesson page has an Ask tab: a streaming chat that is an agent, not just a Q&A box. Code: `server/utils/tutor.ts` (prompt, messages,
+tool loop), `server/utils/tutortools.ts` (tools), `server/utils/chatimages.ts`, routes under `server/api/app/lesson/[project]/[lesson]/chat*`,
+UI in `app/components/LessonChat.vue` and `app/components/chat/`.
+
+- **Tools** (all through the signed-in user's row-level-security client, additionally filtered by `user_id`; never the service role):
+  `search_lessons` and `read_lesson` look through your other lessons, `save_note` and `request_lesson` write feedback for the coding agent
+  (same `feedback` table and shape as text-selection feedback; a lesson request is a `request` row whose comment starts with
+  `[New lesson requested]`, so `edo pull` delivers it unchanged), `quiz_me` shows one practice question in the chat (sealed token, graded
+  by the practice-answer route). Saved notes show a chip with Undo, built from the real tool result.
+- **Quotes and images.** Several passages of the lesson can be attached to a message (sent as their own block, not pasted into the text);
+  clicking a quote scrolls the lesson to it. Up to four images per message (picker, paste, drop): the browser shrinks them (longest side
+  1568 px, WebP/JPEG, metadata dropped), the server checks the magic bytes and stores them in `edo-assets` under `<user>/chat/<lesson>/`
+  (migration `20261212000000_tutor_agent.sql`), served back through `/chat/image/<key>`. "Clear chat" deletes them too.
+- **Stream.** `POST .../chat` answers with NDJSON events: `start`, `delta`, `tool_start`, `tool_result`, `done` or `error`. JSON body, or
+  `multipart/form-data` (`payload` JSON field plus `image` files) when images are attached.
+- **Limits.** 20 chat requests per 10 minutes per user, 12 messages of history, at most 6 model calls and 6000 output tokens per turn (the
+  last call is made with tools switched off, so the reader still gets an answer), at most one question and three notes per turn, 100 s
+  wall clock, the call is aborted when the tab goes away. Message content and keys are never logged.
+- **Model settings.** `claude-sonnet-5-5` (`EDO_CLAUDE_MODEL`), adaptive thinking by default, `output_config.effort: medium` (tool use over a
+  few steps; plain chat would be fine at `low`), `tool_choice` left on auto (forced tool use is rejected by this model), strict tool schemas,
+  prompt caching: the lesson is the last block of the system prompt (`cache_control`) and the conversation is cached between the calls of
+  one turn (top-level `cache_control`).
+- **Web search (optional).** `EDO_TUTOR_WEB_SEARCH=1` adds `web_search_20260209` (max 3 searches per turn) for things the lessons cannot answer;
+  sources are listed under the answer. Anthropic bills each search on top of the tokens (check the current web search
+  price); web search may also have to be enabled for your organisation in the Anthropic Console.
+- **Fixture mode.** The canned Claude reacts to the wording: "what should I read next" runs search + read, "tell my agent this is unclear"
+  saves a note (try Undo), "quiz me" shows a question, "new lesson" requests one, an attached image is acknowledged.
 
 ## Design without Supabase (fixture mode)
 

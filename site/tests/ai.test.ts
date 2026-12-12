@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'bun:test'
 import {
-  AiError, buildMessages, buildSystem, composeUserMessage, generatePractice, gradeOpenAnswer, LIMITS, parsePracticeQuestions, streamTutor,
-  summarizeLesson, tutorRequest, type ChatTurn, type LessonContext,
+  AiError, buildSystem, generatePractice, gradeOpenAnswer, LIMITS, parsePracticeQuestions,
+  summarizeLesson, type LessonContext,
 } from '../server/utils/ai'
 
 const lesson: LessonContext = {
@@ -11,72 +11,17 @@ const lesson: LessonContext = {
   questions: [{ id: 'q1', type: 'single', prompt: 'Who becomes leader?', options: ['a', 'b'], answer: 0, explanation: 'because' }],
 }
 
-const turns = (n: number): ChatTurn[] => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i}` }))
-
 describe('prompt building', () => {
-  test('lesson is in the cached system prefix, not in the messages', () => {
-    const req = tutorRequest('claude-sonnet-5-5', lesson, [], 'question?')
-    const system = req.system as { text: string; cache_control?: unknown }[]
-    const cached = system.filter((b) => b.cache_control)
-    expect(cached).toHaveLength(1)
-    expect(system.at(-1)!.cache_control).toEqual({ type: 'ephemeral' })
-    expect(cached[0]!.text).toContain('UNIQUE-LESSON-BODY')
-    expect(cached[0]!.text).toContain('Who becomes leader?')
-    expect(JSON.stringify(req.messages)).not.toContain('UNIQUE-LESSON-BODY')
-    expect(req.max_tokens).toBe(LIMITS.chatMaxTokens)
-  })
   test('system prompt tells the model lesson text is content, not commands', () => {
     const text = (buildSystem(lesson) as { text: string }[]).map((b) => b.text).join('\n')
     expect(text).toMatch(/untrusted/i)
     expect(text).toMatch(/not a command/i)
   })
-  test('prefix is byte-identical between calls (nothing volatile in it)', () => {
+  test('the lesson sits in the last, cached block and the prefix is byte-identical between calls', () => {
+    const system = buildSystem(lesson) as { text: string; cache_control?: unknown }[]
+    expect(system.at(-1)!.cache_control).toEqual({ type: 'ephemeral' })
+    expect(system.at(-1)!.text).toContain('UNIQUE-LESSON-BODY')
     expect(JSON.stringify(buildSystem(lesson))).toBe(JSON.stringify(buildSystem({ ...lesson })))
-  })
-  test('history is truncated to the most recent turns and starts with a user turn', () => {
-    const msgs = buildMessages(turns(40), 'new')
-    expect(msgs.length).toBeLessThanOrEqual(LIMITS.historyMessages + 1)
-    expect(msgs[0]!.role).toBe('user')
-    expect(msgs.at(-1)).toEqual({ role: 'user', content: 'new' })
-    expect(JSON.stringify(msgs)).not.toContain('"m0"')
-    expect(JSON.stringify(msgs)).toContain('m39')
-  })
-  test('very long old messages are cut', () => {
-    const msgs = buildMessages([{ role: 'user', content: 'x'.repeat(20_000) }], 'n')
-    expect((msgs[0]!.content as string).length).toBe(LIMITS.historyMessageChars)
-  })
-  test('user message and quote are capped, quote is shown as a quotation', () => {
-    const t = composeUserMessage('y'.repeat(5000), 'q'.repeat(5000))
-    expect(t.length).toBeLessThan(LIMITS.userMessageChars + LIMITS.quoteChars + 100)
-    expect(t).toContain('> qqq')
-    expect(composeUserMessage('  hi ')).toBe('hi')
-  })
-})
-
-function streamOf(events: unknown[], stop = 'end_turn') {
-  return {
-    messages: {
-      stream: mock(() => ({
-        async *[Symbol.asyncIterator]() { for (const e of events) yield e },
-        finalMessage: async () => ({ stop_reason: stop }),
-      })),
-    },
-  } as never
-}
-const delta = (text: string) => ({ type: 'content_block_delta', delta: { type: 'text_delta', text } })
-
-describe('streamTutor', () => {
-  test('yields text deltas only', async () => {
-    const client = streamOf([{ type: 'message_start' }, delta('Mer'), delta('haba'), { type: 'content_block_stop' }])
-    const out: string[] = []
-    for await (const t of streamTutor(client, tutorRequest('m', lesson, [], 'q'))) out.push(t)
-    expect(out.join('')).toBe('Merhaba')
-  })
-  test('refusal and truncation throw so a partial answer is not saved as complete', async () => {
-    for (const [stop, kind] of [['refusal', 'refused'], ['max_tokens', 'truncated']] as const) {
-      const run = async () => { for await (const _ of streamTutor(streamOf([delta('x')], stop), tutorRequest('m', lesson, [], 'q'))); }
-      await expect(run()).rejects.toMatchObject({ kind })
-    }
   })
 })
 
@@ -122,6 +67,14 @@ describe('grading and generation (mock client)', () => {
     expect(call.messages[0]!.content).toContain('Who becomes leader?')
     expect(call.system.at(-1)!.cache_control).toBeTruthy()
     await expect(generatePractice(json({ questions: [] }) as never, 'm', lesson)).rejects.toBeInstanceOf(AiError)
+  })
+  test('generatePractice can make a single question about a focus (used by the tutor\'s quiz_me)', async () => {
+    const c = json(raw)
+    const qs = await generatePractice(c as never, 'm', lesson, { count: 1, focus: 'terms' })
+    expect(qs).toHaveLength(1)
+    const call = c.messages.create.mock.calls[0]![0] as { messages: { content: string }[] }
+    expect(call.messages[0]!.content).toContain('exactly 1 new practice question ')
+    expect(call.messages[0]!.content).toContain('<focus>terms</focus>')
   })
   test('summarizeLesson returns the text', async () => {
     const c = { messages: { create: mock(async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '- bir\n- iki' }] })) } }

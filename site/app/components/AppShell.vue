@@ -28,6 +28,8 @@ const nav = [
   { to: '/settings', label: 'Settings', icon: Settings, match: (p: string) => p.startsWith('/settings') },
   { to: '/guide', label: 'Guide', icon: CircleHelp, match: (p: string) => p.startsWith('/guide') },
 ]
+// Four items fit a thumb; Guide stays in the sidebar sheet and the command palette.
+const tabs = nav.filter((n) => n.to !== '/guide')
 const badge = (to: string) => (to === '/review' && summary.value?.due ? summary.value.due : 0)
 const current = computed(() => nav.find((n) => n.match(route.path)))
 
@@ -182,7 +184,8 @@ async function signOut() {
 
   <ElfSidebarInset class="min-w-0">
     <!-- Fixture mode (dev only): a thin tab at the top centre, above everything, so sample data is never mistaken for real data. -->
-    <div v-if="devBanner" class="pointer-events-none fixed left-2 top-0 z-[80] rounded-b-md bg-warning px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-warning-foreground shadow" role="status">{{ devBanner }}</div>
+    <div v-if="devBanner" class="pointer-events-none fixed bottom-0 right-2 z-[80] hidden rounded-t-md bg-warning px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warning-foreground shadow md:block" role="status">{{ devBanner }}</div>
+    <div v-if="devBanner" class="pointer-events-none fixed left-1/2 top-0 z-[80] -translate-x-1/2 rounded-b bg-warning px-2 text-[9px] font-bold uppercase leading-3 tracking-wide text-warning-foreground md:hidden" role="status">{{ devBanner }}</div>
 
     <header
       class="chrome-slide sticky top-0 z-30 border-b bg-background/90 backdrop-blur"
@@ -202,7 +205,7 @@ async function signOut() {
             </template>
             <template v-else>
               <NuxtLink to="/" class="inline-flex min-h-11 items-center md:hidden" aria-label="edo, Today"><EdoLogo wordmark :size="22" class="text-primary [&>span:last-child]:text-foreground" /></NuxtLink>
-              <p class="hidden truncate text-sm font-medium text-muted-foreground md:block">{{ current?.label }}</p>
+              <p class="hidden truncate text-sm font-medium text-muted-foreground md:block lg:invisible">{{ current?.label }}</p>
             </template>
           </div>
           <ElfButton v-if="chrome.reader" variant="ghost" size="icon" class="size-11 shrink-0" aria-label="Reading settings" @click="chrome.settingsOpen = true">
@@ -231,16 +234,16 @@ async function signOut() {
     <nav
       v-if="!chrome.immersive || viewport !== 'phone'"
       aria-label="Bottom navigation"
-      class="chrome-slide pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/95 backdrop-blur md:hidden"
+      class="chrome-slide pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-background/95 backdrop-blur md:hidden"
       :class="hideBars && 'translate-y-full'"
       :inert="hideBars || undefined"
     >
       <NuxtLink
-        v-for="item in nav"
+        v-for="item in tabs"
         :key="item.to"
         :to="item.to"
         :aria-current="item.match(route.path) ? 'page' : undefined"
-        class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs"
+        class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs transition-colors active:bg-accent"
         :class="item.match(route.path) ? 'font-medium text-primary' : 'text-muted-foreground'"
       >
         <span class="relative">

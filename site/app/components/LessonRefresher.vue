@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Sparkles } from '@lucide/vue'
+import { Sparkles, X } from '@lucide/vue'
 
 const props = defineProps<{ project: string; lesson: string }>()
 const summary = ref('')
 const busy = ref(false)
 
 async function load() {
+  if (busy.value) return
   busy.value = true
   try {
     summary.value = (await api<{ summary: string }>(`/api/app/lesson/${props.project}/${props.lesson}/summary`, { method: 'POST' })).summary
@@ -15,17 +16,17 @@ async function load() {
     busy.value = false
   }
 }
+// The trigger lives in the lesson's menu: the page calls load().
+defineExpose({ load, busy })
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <ElfButton v-if="!summary" variant="outline" size="sm" class="min-h-11 self-start" :loading="busy" @click="load"><Sparkles />Remind me what this lesson said</ElfButton>
-    <ElfCard v-else>
-      <ElfCardHeader><ElfCardTitle class="text-base">Quick refresher</ElfCardTitle></ElfCardHeader>
-      <ElfCardContent class="text-sm">
-        <ClientOnly><ElfMarkdown :source="summary" /></ClientOnly>
-        <ElfButton variant="ghost" size="sm" class="mt-2 min-h-11" @click="summary = ''">Close</ElfButton>
-      </ElfCardContent>
-    </ElfCard>
-  </div>
+  <section v-if="busy || summary" class="pop-in mb-8 rounded-xl bg-muted/50 p-4 md:p-5" aria-label="Quick refresher" :aria-busy="busy">
+    <div class="mb-2 flex items-center justify-between gap-2">
+      <h2 class="flex items-center gap-1.5 text-sm font-semibold"><Sparkles class="size-4 text-primary" />Quick refresher</h2>
+      <ElfButton v-if="summary" variant="ghost" size="icon" class="-my-1 -mr-2 size-11 md:size-9" aria-label="Close the refresher" @click="summary = ''"><X /></ElfButton>
+    </div>
+    <div v-if="busy" class="flex flex-col gap-2"><ElfSkeleton class="h-4 w-full" /><ElfSkeleton class="h-4 w-5/6" /><ElfSkeleton class="h-4 w-2/3" /></div>
+    <div v-else class="text-sm"><ClientOnly><ElfMarkdown :source="summary" /></ClientOnly></div>
+  </section>
 </template>

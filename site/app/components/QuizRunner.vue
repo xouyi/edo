@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Check, RotateCcw, X } from '@lucide/vue'
+import { ArrowRight, Check, CircleDot, RotateCcw, X } from '@lucide/vue'
 
 export interface QuizQuestion {
   id: string
@@ -145,9 +145,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 const OPTION_LETTERS = '123456789'
 
 const VERDICT = {
-  correct: { variant: 'success', title: 'Correct' },
-  partial: { variant: 'warning', title: 'Partly correct' },
-  incorrect: { variant: 'destructive', title: 'Incorrect' },
+  correct: { bar: 'border-success', text: 'text-success-text', icon: Check, title: 'Correct' },
+  partial: { bar: 'border-warning', text: 'text-warning-text', icon: CircleDot, title: 'Partly correct' },
+  incorrect: { bar: 'border-destructive', text: 'text-destructive-text', icon: X, title: 'Not quite' },
 } as const
 const optionClass = (i: number) => {
   if (!res.value || q.value?.type === 'open') return chosen.value.has(i) ? 'border-primary bg-primary/10' : 'hover:bg-accent/50'
@@ -158,24 +158,24 @@ const optionClass = (i: number) => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4" :class="focus ? 'mx-auto min-h-[calc(100svh-7.5rem-env(safe-area-inset-bottom))] w-full max-w-2xl md:min-h-[calc(100svh-10rem)]' : 'max-w-2xl'">
+  <div class="flex flex-col gap-5" :class="focus ? 'mx-auto min-h-[calc(100svh-7.5rem-env(safe-area-inset-bottom))] w-full max-w-xl md:min-h-[calc(100svh-9rem)]' : 'max-w-2xl'">
     <template v-if="!finished && q">
-      <div class="flex flex-col gap-1.5">
+      <div class="flex flex-col gap-2">
+        <ElfProgress :model-value="idx + (res && !res.selfGrade ? 1 : 0)" :max="questions.length" size="sm" label="Quiz progress" />
         <div class="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span class="shrink-0 tabular-nums">Question {{ idx + 1 }} of {{ questions.length }}</span>
+          <span class="shrink-0 tabular-nums">{{ idx + 1 }} of {{ questions.length }}</span>
           <span class="min-w-0 truncate"><slot name="meta" :q="q" :index="idx" /></span>
         </div>
-        <ElfProgress :model-value="idx + (res && !res.selfGrade ? 1 : 0)" :max="questions.length" size="sm" label="Quiz progress" />
       </div>
 
-      <h2 :key="q.id" class="pop-in text-balance font-semibold leading-snug" :class="focus ? 'text-xl md:text-2xl' : 'text-lg'">{{ q.prompt }}</h2>
+      <h2 :key="q.id" class="pop-in text-balance font-semibold leading-snug" :class="focus ? 'my-2 text-2xl md:my-4 md:text-center md:text-[1.75rem] md:leading-tight' : 'text-lg'">{{ q.prompt }}</h2>
 
       <ElfRadioGroup v-if="q.type === 'single'" v-model="single" :disabled="!!res || busy" aria-label="Options" class="gap-2.5">
         <ElfLabel
           v-for="(o, i) in q.options"
           :key="i"
           :for="`${q.id}-o${i}`"
-          class="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3.5 font-normal leading-snug transition-colors"
+          class="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border p-3.5 font-normal leading-snug transition-colors active:bg-accent"
           :class="[optionClass(i), focus && 'md:min-h-16']"
         >
           <ElfRadioGroupItem :id="`${q.id}-o${i}`" :value="String(i)" class="shrink-0" />
@@ -187,12 +187,12 @@ const optionClass = (i: number) => {
       </ElfRadioGroup>
 
       <div v-else-if="q.type === 'multi'" class="flex flex-col gap-2.5" role="group" aria-label="Options (you can pick more than one)">
-        <p class="text-sm text-muted-foreground">Select all that are correct.</p>
+        <p class="text-center text-sm text-muted-foreground" :class="!focus && 'text-left'">Select all that are correct.</p>
         <ElfLabel
           v-for="(o, i) in q.options"
           :key="i"
           :for="`${q.id}-o${i}`"
-          class="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3.5 font-normal leading-snug transition-colors"
+          class="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border p-3.5 font-normal leading-snug transition-colors active:bg-accent"
           :class="[optionClass(i), focus && 'md:min-h-16']"
         >
           <ElfCheckbox :id="`${q.id}-o${i}`" :model-value="multi.includes(i)" :disabled="!!res || busy" class="shrink-0" @update:model-value="(v: boolean | 'indeterminate') => toggle(i, v)" />
@@ -217,7 +217,7 @@ const optionClass = (i: number) => {
           <ElfAlertTitle>Grade yourself</ElfAlertTitle>
           <ElfAlertDescription>AI grading is not available right now. Compare your answer with the reference answer and grade yourself.</ElfAlertDescription>
         </ElfAlert>
-        <div class="rounded-lg border p-3 text-sm">
+        <div class="text-sm">
           <p class="mb-1 font-medium">Reference answer</p>
           <ClientOnly><ElfMarkdown :source="String(res.answer)" /></ClientOnly>
         </div>
@@ -230,16 +230,16 @@ const optionClass = (i: number) => {
       </template>
 
       <template v-else-if="res?.result">
-        <ElfAlert :variant="VERDICT[res.result].variant" class="pop-in">
-          <ElfAlertTitle>{{ VERDICT[res.result].title }}</ElfAlertTitle>
-          <ElfAlertDescription v-if="res.feedback">{{ res.feedback }}</ElfAlertDescription>
-        </ElfAlert>
-        <div v-if="q.type === 'open'" class="rounded-lg border p-3 text-sm">
+        <div class="pop-in flex flex-col gap-1 border-l-4 pl-4" :class="VERDICT[res.result].bar" role="status">
+          <p class="flex items-center gap-2 text-lg font-semibold" :class="VERDICT[res.result].text"><component :is="VERDICT[res.result].icon" class="size-5" />{{ VERDICT[res.result].title }}</p>
+          <p v-if="res.feedback" class="text-sm text-muted-foreground">{{ res.feedback }}</p>
+        </div>
+        <div v-if="q.type === 'open'" class="text-sm">
           <p class="mb-1 font-medium">Reference answer</p>
           <ClientOnly><ElfMarkdown :source="String(res.answer)" /></ClientOnly>
         </div>
-        <div v-if="res.explanation" class="text-sm">
-          <p class="mb-1 font-medium">Explanation</p>
+        <div v-if="res.explanation" class="text-sm text-muted-foreground">
+          <p class="mb-1 font-medium text-foreground">Why</p>
           <ClientOnly><ElfMarkdown :source="res.explanation" /></ClientOnly>
         </div>
       </template>
@@ -256,11 +256,11 @@ const optionClass = (i: number) => {
     </template>
 
     <template v-else-if="finished">
-      <h2 ref="doneHeading" tabindex="-1" class="text-lg font-semibold outline-none">{{ focus ? 'Session complete' : 'Done' }}</h2>
-      <div class="grid grid-cols-3 gap-2 text-center">
-        <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold text-success-text">{{ stats.correct }}</p><p class="text-xs text-muted-foreground">Correct</p></ElfCardContent></ElfCard>
-        <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold">{{ stats.partial }}</p><p class="text-xs text-muted-foreground">Partly</p></ElfCardContent></ElfCard>
-        <ElfCard><ElfCardContent class="py-3"><p class="text-2xl font-bold text-destructive-text">{{ stats.incorrect }}</p><p class="text-xs text-muted-foreground">Incorrect</p></ElfCardContent></ElfCard>
+      <h2 ref="doneHeading" tabindex="-1" class="text-2xl font-semibold outline-none" :class="focus && 'mt-4 md:text-center'">{{ focus ? 'Session complete' : 'Done' }}</h2>
+      <div class="grid grid-cols-3 divide-x border-y py-4 text-center">
+        <div><p class="text-3xl font-bold tabular-nums text-success-text">{{ stats.correct }}</p><p class="text-sm text-muted-foreground">Correct</p></div>
+        <div><p class="text-3xl font-bold tabular-nums">{{ stats.partial }}</p><p class="text-sm text-muted-foreground">Partly</p></div>
+        <div><p class="text-3xl font-bold tabular-nums text-destructive-text">{{ stats.incorrect }}</p><p class="text-sm text-muted-foreground">Missed</p></div>
       </div>
       <slot name="done" :stats="stats" :missed="missed" :restart="reset">
         <ElfButton variant="outline" size="lg" class="min-h-12" @click="reset"><RotateCcw />Start over</ElfButton>

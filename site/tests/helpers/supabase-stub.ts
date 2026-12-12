@@ -17,7 +17,9 @@ alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable
   as $$ select string_to_array(name, '/') $$;
 grant usage on schema auth, storage to anon, authenticated, service_role;
-grant select on storage.objects, storage.buckets to authenticated;
+-- Supabase grants authenticated full table access on storage.objects; row-level security restricts it.
+grant all on storage.objects to authenticated;
+grant select on storage.buckets to authenticated;
 grant all on storage.objects, storage.buckets to service_role;
 `
 
