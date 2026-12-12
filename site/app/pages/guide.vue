@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSignupOpen } from '~/composables/useSignupOpen'
 import { BookOpen, FilePen, MessageSquareWarning, RefreshCw, Upload } from '@lucide/vue'
 
 // Public page: static text only. It must not call any data API.
@@ -12,6 +13,7 @@ useHead({
 })
 
 const user = useSupabaseUser()
+const signupOpen = useSignupOpen()
 
 const sections = [
   { id: 'what-h', label: 'What edo is for' },
@@ -99,7 +101,7 @@ const loop = [
             v-for="(sec, i) in sections"
             :key="sec.id"
             :href="`#${sec.id}`"
-            class="flex min-h-9 items-center gap-2 rounded-md border-l-2 px-3 text-sm transition-colors hover:text-foreground"
+            class="flex min-h-9 items-center gap-2 rounded-md border-l-2 px-3 pointer-coarse:min-h-11 text-sm transition-colors hover:text-foreground"
             :class="current === sec.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground'"
             :aria-current="current === sec.id ? 'location' : undefined"
             @click.prevent="jump(sec.id)"
@@ -221,7 +223,7 @@ const loop = [
           <li><strong>Ask about this</strong>: sends the passage to the tutor.</li>
         </ul>
         <p>
-          For a quick answer, use the <strong>Ask</strong> tab. The tutor is Claude, and it answers from the lesson. It helps you now, but it doesn't change the lesson.
+          For a quick answer, use the <strong>Ask</strong> tab. The tutor is Claude: it answers from the lesson and your other lessons, and can search the web or find videos (they are checked with YouTube first; tap <strong>Suggest for this lesson</strong> on one to ask your agent to add it). It helps you now, but it doesn't change the lesson.
         </p>
         <p>To fix the lesson itself, go back to your agent and say “process the feedback” / “geri bildirimleri işle”. It runs:</p>
         <ElfCodeBlock :code="feedback" lang="bash" filename="terminal" header wrap class="w-full" />
@@ -234,12 +236,13 @@ const loop = [
         <h2 id="know-h" class="text-2xl font-semibold tracking-tight">8. Good to know</h2>
         <ul class="lp-list">
           <li>Your lessons live in your project folder, and that folder is the source of truth. This site never edits them. It only adds your progress, notes and answers.</li>
-          <li>The site is private. Only your account can sign in, and there is no sign-up.</li>
+          <li v-if="signupOpen">The site is private. Each account sees only its own lessons.</li>
+          <li v-else>The site is private. Only your account can sign in, and there is no sign-up.</li>
           <li>The CLI refuses to upload a lesson that looks like it contains a secret, such as an API key or a password.</li>
           <li>The tutor, AI grading and practice questions use your own Claude API credit.</li>
         </ul>
         <div class="mt-2">
-          <ElfButton as-child>
+          <ElfButton as-child class="min-h-11">
             <NuxtLink :to="user ? '/' : '/login'">{{ user ? 'Go to Today' : 'Sign in' }}</NuxtLink>
           </ElfButton>
         </div>

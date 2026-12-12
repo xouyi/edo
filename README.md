@@ -145,7 +145,6 @@ A lesson takes at most 20 minutes; longer topics become several ordered lessons.
 
 ## Accounts
 
-> Status: the open mode below is being added to the site and may not be in your checkout yet; the closed mode is what exists today.
 
 - `EDO_SIGNUP=closed` (the default): only e-mails in `EDO_ALLOWED_EMAILS` can use the site; there is no sign-up page. You create each login with `edo site user add`.
 - `EDO_SIGNUP=open`: anyone can create an account at `/signup`, with e-mail confirmation required (needs SMTP and redirect URLs configured in Supabase). Password reset exists. `/terms` and `/privacy` are placeholder pages the host must write.

@@ -12,9 +12,9 @@ const busy = ref<string | null>(null)
 
 const running = computed(() => props.entries.filter((e) => e.running))
 const chips = computed(() => props.entries.filter((e) => !e.running && e.ui?.kind === 'note' && e.ok !== false))
-const quiet = computed(() => props.entries.filter((e) => !e.running && !(e.ui?.kind === 'note' && e.ok !== false) && e.ui?.kind !== 'quiz'))
+const quiet = computed(() => props.entries.filter((e) => !e.running && !(e.ui?.kind === 'note' && e.ok !== false) && e.ui?.kind !== 'quiz' && e.tool !== 'suggest_video'))
 
-const SHORT: Record<string, string> = { search_lessons: 'search', read_lesson: 'read', save_note: 'note', request_lesson: 'request', quiz_me: 'quiz', web_search: 'web' }
+const SHORT: Record<string, string> = { search_lessons: 'search', read_lesson: 'read', save_note: 'note', request_lesson: 'request', quiz_me: 'quiz', web_search: 'web', find_videos: 'videos' }
 const usedLine = computed(() => [...new Set(quiet.value.map((e) => SHORT[e.tool] ?? e.tool))].join(', '))
 
 async function undo(e: LiveActivity) {
@@ -33,7 +33,7 @@ async function undo(e: LiveActivity) {
     <div v-if="quiet.length && !running.length">
       <button
         type="button"
-        class="-ml-1 flex min-h-8 items-center gap-1 rounded-md px-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        class="-ml-1 flex min-h-8 items-center gap-1 rounded-md px-1 pointer-coarse:min-h-11 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         :aria-expanded="open"
         @click="open = !open"
       >

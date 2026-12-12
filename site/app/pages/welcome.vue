@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSignupOpen } from '~/composables/useSignupOpen'
 import { ArrowRight, FolderGit2, KeyRound, ShieldCheck, Lock } from '@lucide/vue'
 
 // Public page: static text and pictures only. It must not call any data API.
@@ -27,6 +28,9 @@ useHead({
   link: [{ rel: 'canonical', href: `${origin}/welcome` }],
 })
 
+// In `open` mode (EDO_SIGNUP=open) the landing page offers an account; in `closed` mode nothing here changes.
+const signupOpen = useSignupOpen().value
+
 const agents = [
   { name: 'Claude Code', where: '.claude/skills and CLAUDE.md' },
   { name: 'Codex', where: '.agents/skills and AGENTS.md' },
@@ -36,12 +40,12 @@ const agents = [
 const glance = [
   { title: 'Plain markdown in your repo', text: 'Lessons live in .edo/lessons/ next to your code. Delete the site and you still have them.' },
   { title: 'Works with your agent', text: 'Claude Code, Codex and Antigravity get the skills they need from one command.' },
-  { title: 'Private, self-hosted', text: 'One owner, no sign-up. Nothing is readable without signing in.' },
+  { title: 'Private, self-hosted', text: signupOpen ? 'Your lessons are private to your account. Nothing is readable without signing in.' : 'One owner, no sign-up. Nothing is readable without signing in.' },
 ]
 
 const yours = [
   { icon: FolderGit2, title: 'Lessons live in your repo', text: 'They are plain markdown in .edo/lessons/, next to your code. Delete the site and you still have them.' },
-  { icon: Lock, title: 'The site is yours and private', text: 'You host it. One owner, no sign-up, nothing readable without signing in.' },
+  { icon: Lock, title: 'The site is yours and private', text: signupOpen ? 'You can host it yourself. Each account sees only its own lessons, nothing readable without signing in.' : 'You host it. One owner, no sign-up, nothing readable without signing in.' },
   { icon: ShieldCheck, title: 'Secrets stay home', text: 'The CLI scans a lesson before it leaves your machine and refuses to upload anything that looks like a key or a password.' },
   { icon: KeyRound, title: 'Your own Claude API key', text: 'The tutor, AI grading and practice questions run on your key, from the server. It never reaches the browser.' },
 ]
@@ -67,7 +71,7 @@ const yours = [
             <NuxtLink to="/guide">How it works<ArrowRight /></NuxtLink>
           </ElfButton>
           <ElfButton as-child size="lg" variant="outline" class="h-12 px-6">
-            <NuxtLink to="/login">Sign in</NuxtLink>
+            <NuxtLink :to="signupOpen ? '/signup' : '/login'">{{ signupOpen ? 'Create an account' : 'Sign in' }}</NuxtLink>
           </ElfButton>
         </div>
       </div>
@@ -125,7 +129,7 @@ const yours = [
       <LandingReveal class="flex flex-col gap-10">
         <div class="flex max-w-2xl flex-col gap-3">
           <p class="text-sm font-medium text-primary">Yours</p>
-          <h2 id="yours-h" class="text-balance text-3xl font-semibold tracking-tight md:text-4xl">Self-hosted, single owner, nothing to hand over.</h2>
+          <h2 id="yours-h" class="text-balance text-3xl font-semibold tracking-tight md:text-4xl">{{ signupOpen ? 'Self-hosted, private to each account, nothing to hand over.' : 'Self-hosted, single owner, nothing to hand over.' }}</h2>
         </div>
         <ul class="grid gap-x-10 gap-y-8 sm:grid-cols-2">
           <li v-for="y in yours" :key="y.title" class="flex gap-4">
@@ -143,12 +147,12 @@ const yours = [
     <LandingReveal as="section" class="lp-frame flex flex-col items-start gap-5 px-6 py-10 md:items-center md:px-12 md:py-16 md:text-center" aria-labelledby="cta-h">
       <h2 id="cta-h" class="max-w-2xl text-balance text-3xl font-semibold tracking-tight md:text-4xl">Start with one thing you did not understand.</h2>
       <p class="max-w-xl leading-relaxed text-muted-foreground">
-        The guide takes five minutes: set up the CLI, add edo to a project, and get your first lesson. There is no sign-up. You run the
+        The guide takes five minutes: set up the CLI, add edo to a project, and get your first lesson. {{ signupOpen ? 'You can create an account here, or run the' : 'There is no sign-up. You run the' }}
         site yourself.
       </p>
       <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
         <ElfButton as-child size="lg" class="h-12 px-6"><NuxtLink to="/guide">Read the guide<ArrowRight /></NuxtLink></ElfButton>
-        <ElfButton as-child size="lg" variant="outline" class="h-12 px-6"><NuxtLink to="/login">Sign in</NuxtLink></ElfButton>
+        <ElfButton as-child size="lg" variant="outline" class="h-12 px-6"><NuxtLink :to="signupOpen ? '/signup' : '/login'">{{ signupOpen ? 'Create an account' : 'Sign in' }}</NuxtLink></ElfButton>
       </div>
     </LandingReveal>
   </div>

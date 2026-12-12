@@ -11,9 +11,10 @@ export default defineEventHandler(async (event) => {
     .limit(100)
   if (error) throw error
   const { context } = await currentVersion(user, lesson, project.language as string)
+  const ai = await aiEnabled(user)
   return {
-    ai: aiEnabled(),
-    webSearch: tutorWebSearch(),
+    ai,
+    webSearch: tutorWebSearch(ai),
     starters: starterPrompts(context),
     limits: { message: LIMITS.userMessageChars, images: LIMITS.maxImages, quotes: LIMITS.quotesPerMessage },
     messages: data.reverse().map((m) => publicMessage(m as ChatRow)),

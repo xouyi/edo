@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const { body, files } = await readInput(event)
   const { project, lesson } = await loadLesson(event, user)
-  const { client, model } = requireClaude()
+  const { client, model } = await requireClaude(user)
   enforceAiLimit(event, user.id, 'chat')
 
   let checked: CheckedImage[]
@@ -91,7 +91,7 @@ export default defineEventHandler(async (event) => {
   }
   const currentImages = body.regenerate ? await loadImageData(user.storage, user.id, lesson.id, current.refs) : checked.map(imageData)
 
-  const webSearch = tutorWebSearch()
+  const webSearch = tutorWebSearch(true)
   const exec = createToolExecutor({
     db: user.db,
     userId: user.id,
@@ -100,6 +100,8 @@ export default defineEventHandler(async (event) => {
     context,
     claude: { client, model },
     seal: (q) => sealPractice(user.id, q),
+    // Fixture mode (dev only): oEmbed is stubbed so find_videos needs no network.
+    videos: import.meta.dev && process.env.EDO_FIXTURE === '1' ? { verify: (await import('../../../../../../dev/fixture/oembed')).fixtureVerify } : undefined,
   })
   const run: TutorRun = {
     client,

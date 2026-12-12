@@ -50,6 +50,7 @@ const hideBars = computed(() => chrome.value.hidden && (chrome.value.immersive |
 
 // ---- page entrance animation, restarted after every navigation ------------------------------------------------
 const main = ref<HTMLElement | null>(null)
+useScrollFades(main)
 const nuxtApp = useNuxtApp()
 nuxtApp.hook('page:finish', () => {
   const el = main.value
@@ -215,7 +216,7 @@ async function signOut() {
           <ElfButton v-if="!chrome.reader || viewport !== 'phone'" variant="ghost" size="icon" class="size-11 shrink-0 lg:hidden" aria-label="Search lessons and pages" @click="openPalette">
             <Search class="size-5" />
           </ElfButton>
-          <ElfButton variant="ghost" size="sm" class="hidden h-9 gap-2 text-muted-foreground lg:inline-flex" aria-label="Search lessons and pages" @click="openPalette">
+          <ElfButton variant="ghost" size="sm" class="hidden h-9 gap-2 text-muted-foreground pointer-coarse:h-11 lg:inline-flex" aria-label="Search lessons and pages" @click="openPalette">
             <Search class="size-4" /><span>Search</span><ElfKbd>{{ mac ? '⌘K' : 'Ctrl K' }}</ElfKbd>
           </ElfButton>
         </div>
@@ -226,7 +227,7 @@ async function signOut() {
       ref="main"
       tabindex="-1"
       class="mx-auto w-full outline-none px-4 pt-4 md:px-8 md:pb-10"
-      :class="[chrome.wide ? 'max-w-[92rem]' : 'max-w-6xl', chrome.reader ? 'pb-28' : chrome.immersive ? 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]']"
+      :class="[chrome.wide ? 'max-w-[92rem]' : 'max-w-6xl 2xl:max-w-[96rem]', chrome.reader ? 'pb-28' : chrome.immersive ? 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]']"
     >
       <slot />
     </main>

@@ -245,7 +245,7 @@ const optionClass = (i: number) => {
       </template>
 
       <!-- The main action sits at the bottom, where the thumb is. -->
-      <div v-if="!res || res.result" class="sticky bottom-3 z-10 mt-auto pt-2" :class="focus ? 'pb-[env(safe-area-inset-bottom)]' : ''">
+      <div v-if="!res || res.result" class="sticky z-10 mt-auto" :class="focus ? 'bottom-0 -mx-4 bg-linear-to-t from-background from-70% to-transparent px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-5 md:-mx-8 md:px-8' : 'bottom-3 pt-2'">
         <ElfButton v-if="!res" size="lg" class="min-h-12 w-full" :loading="busy" :disabled="input === null" @click="submit()">
           <Check />Check answer<ElfKbd v-if="focus" class="ml-2 hidden md:inline-flex">Enter</ElfKbd>
         </ElfButton>

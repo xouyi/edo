@@ -203,6 +203,14 @@ async function toAgent(m: ChatMsg) {
     toast.error('Could not save', { description: errorMessage(e) })
   }
 }
+async function suggest(m: ChatMsg, url: string) {
+  try {
+    await chat.suggestVideo(m, url)
+    toast.success('Suggested to your agent', { description: 'It will see it the next time it revises the lesson.' })
+  } catch (e) {
+    toast.error('Could not save', { description: errorMessage(e) })
+  }
+}
 async function undo(run: () => Promise<void>) {
   try { await run() } catch (e) { toast.error('Could not undo', { description: errorMessage(e) }) }
 }
@@ -281,6 +289,7 @@ const empty = computed(() => !chat.messages.value.length)
             @copy="copy(m)"
             @retry="chat.retry()"
             @agent="toAgent(m)"
+            @suggest="(url: string) => suggest(m, url)"
             @undo-agent="undo(() => chat.undoAgentNote(m))"
             @undo="(e: LiveActivity) => undo(() => chat.undoNote(e))"
           />

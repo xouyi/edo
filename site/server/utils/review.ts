@@ -114,7 +114,7 @@ export async function answerQuestion(
   user: SessionUser,
   p: { lessonId: string; lessonVersion: number; question: Question; answer: unknown; selfGrade?: SelfGrade },
 ) {
-  const ev = await evaluateAnswer(p.question, p.answer, p.selfGrade, graderFor(user.id))
+  const ev = await evaluateAnswer(p.question, p.answer, p.selfGrade, await graderFor(user))
   if (ev.status === 'invalid') throw createError({ statusCode: 400, statusMessage: 'invalid answer' })
   const reveal = revealOf(p.question)
   if (ev.status === 'self_grade') return { recorded: false as const, selfGrade: true as const, ...reveal }

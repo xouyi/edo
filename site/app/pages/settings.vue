@@ -86,7 +86,7 @@ async function revoke() {
         <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
           <ElfField label="Key name" class="flex-1">
             <ElfFieldControl>
-              <ElfInput v-model="name" :maxlength="80" autocomplete="off" class="h-11 md:h-9" aria-describedby="key-name-hint" />
+              <ElfInput v-model="name" :maxlength="80" autocomplete="off" class="h-9 pointer-coarse:h-11" aria-describedby="key-name-hint" />
             </ElfFieldControl>
           </ElfField>
           <ElfButton type="submit" size="lg" class="min-h-11" :loading="creating" :disabled="!name.trim()">
@@ -122,12 +122,16 @@ async function revoke() {
       </ul>
     </section>
 
+    <SettingsAccountSection :email="me.data.value?.email" />
+
+    <SettingsAiSection />
+
     <section class="flex flex-col gap-4" aria-labelledby="app-h">
       <h2 id="app-h" class="text-lg font-semibold">This device</h2>
       <div class="flex flex-col divide-y border-y">
         <div class="flex items-center justify-between gap-4 py-3">
           <div><p class="font-medium">Theme</p><p class="text-sm text-muted-foreground">Colours for every page.</p></div>
-          <ElfThemeSwitcher class="w-40" />
+          <ElfThemeSwitcher class="w-40 [&_button]:pointer-coarse:min-h-11" />
         </div>
         <NuxtLink to="/guide" class="flex min-h-14 items-center gap-4 py-3 transition-colors hover:text-primary">
           <span class="flex items-center gap-3"><BookOpen class="size-5 text-muted-foreground" /><span><span class="block font-medium">Guide</span><span class="block text-sm text-muted-foreground">How lessons, quizzes and review work.</span></span></span>

@@ -52,16 +52,24 @@ export function fixtureClient(): any {
 
 export function fixtureSession() {
   const c = fixtureClient()
-  return { user: { id: FIXTURE_USER.id, email: FIXTURE_USER.email, db: c, storage: c.storage } }
+  return { user: { id: FIXTURE_USER.id, email: FIXTURE_USER.email, owner: true, db: c, storage: c.storage } }
 }
 
 export function fixtureClaude() {
   return { client: fakeClaude(), model: 'fixture-model' }
 }
 
+/** In-memory stand-in for the encrypted key table (see server/utils/aikey.ts). Kept across hot reloads like the data. */
+const gk = globalThis as unknown as { __edoFixtureKeys?: Map<string, { ciphertext: string; last4: string; added_at: string }> }
+export const fixtureKeyStore = {
+  async get(userId: string) { return (gk.__edoFixtureKeys ??= new Map()).get(userId) ?? null },
+  async put(userId: string, row: { ciphertext: string; last4: string; added_at: string }) { (gk.__edoFixtureKeys ??= new Map()).set(userId, row) },
+  async remove(userId: string) { (gk.__edoFixtureKeys ??= new Map()).delete(userId) },
+}
+
 /** Called by the session seam on every request; makes the Claude stand-in and the secret reachable from the sync helpers in server/utils/claude.ts. */
 export function installFixture() {
-  const api = { session: fixtureSession, claude: fixtureClaude, secret: FIXTURE_SECRET }
+  const api = { session: fixtureSession, claude: fixtureClaude, secret: FIXTURE_SECRET, keyStore: fixtureKeyStore }
   ;(globalThis as unknown as { __edoFixtureApi?: typeof api }).__edoFixtureApi = api
   return api
 }

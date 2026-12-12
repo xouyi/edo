@@ -1,7 +1,12 @@
+<script setup lang="ts">
+const viewport = useViewport()
+const phone = computed(() => viewport.value === 'phone')
+</script>
+
 <template>
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
-  <!-- On phones the toasts sit above the bottom bars instead of covering their buttons. -->
-  <ElfToaster position="bottom-center" class="max-md:pb-[calc(5rem+env(safe-area-inset-bottom))]" />
+  <!-- On phones the toasts drop in at the top, so they never cover the bottom bars or the chat composer. -->
+  <ElfToaster :position="phone ? 'top-center' : 'bottom-center'" class="max-md:pt-[env(safe-area-inset-top)]" />
 </template>

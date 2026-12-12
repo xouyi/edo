@@ -74,13 +74,23 @@ function turnOf(messages: any[]): Turn {
 }
 
 /** The canned tutor: picks a behaviour from the wording of the question so every feature can be tried without a key. */
-function script(params: any): { text: string; tool?: { name: string; input: Record<string, unknown> } } {
+function script(params: any): { text: string; tool?: { name: string; input: Record<string, unknown> }; web?: { query: string; results: { url: string; title: string }[] } } {
   const t = turnOf(params.messages ?? [])
   const q = t.text.toLowerCase()
   const ran = (n: string) => t.done.find((d) => d.name === n)
   if (t.images && !t.done.length) {
     const kb = Math.max(1, Math.round(t.imageBytes / 1024))
     return { text: `I can see ${t.images > 1 ? `${t.images} images` : 'the image'} you attached (about ${kb} KB${t.images > 1 ? ' in total' : ''}). In the real tutor I would read it now; this is the canned fixture, so I can only confirm it arrived.\n\nIf it is a screenshot of code or an error, paste the text too and I will explain it against this lesson.` }
+  }
+  if (/\bvideos?\b|youtube|\bwatch\b|tutorial|\btalk\b/.test(q)) {
+    if (!ran('find_videos')) return { text: 'Let me look for a good one.', tool: { name: 'find_videos', input: { topic: 'AsyncLocalStorage request context in Node.js' } } }
+    return { text: ran('find_videos')!.result.includes('No video could be verified') ? 'I could not verify a video for that, so I will not guess one.' : 'Start with the first one: it is the shortest and shows the idea without extra setup. The others are optional if you want a second explanation. Use "Suggest for this lesson" on a card if you want your agent to add it.' }
+  }
+  if (/\bweb\b|online|internet|latest|release notes|look (it )?up|current version/.test(q)) {
+    return {
+      text: 'From the web: Node.js has kept `AsyncLocalStorage` in `node:async_hooks` since v13.10 and it is stable today, and Bun implements the same API. Your lesson uses exactly that import, so nothing in it is out of date.\n\nThe lesson itself does not cover versions, so this part is from the web, not from your lesson.',
+      web: { query: 'AsyncLocalStorage stable node bun support', results: [{ url: 'https://nodejs.org/api/async_context.html', title: 'Asynchronous context tracking | Node.js documentation' }, { url: 'https://bun.sh/docs/runtime/nodejs-apis', title: 'Node.js compatibility | Bun docs' }, { url: 'https://github.com/nodejs/node/pull/26540', title: 'async_hooks: add AsyncLocalStorage by puzpuzpuz' }] },
+    }
   }
   if (/\bquiz\b|test me/.test(q)) {
     if (!ran('quiz_me')) return { text: 'Sure, here is one on what we just covered.', tool: { name: 'quiz_me', input: { focus: t.quotes[0] ?? 'the main idea of the lesson' } } }
@@ -105,16 +115,24 @@ function script(params: any): { text: string; tool?: { name: string; input: Reco
 }
 
 function streamOf(params: any, opts?: { signal?: AbortSignal }) {
-  const { text, tool } = script(params)
+  const { text, tool, web } = script(params)
   const id = `toolu_${Math.random().toString(36).slice(2, 10)}`
   const content: Block[] = []
   if (text) content.push({ type: 'text', text })
   if (tool) content.push({ type: 'tool_use', id, name: tool.name, input: tool.input })
+  const webBlocks: any[] = web ? [
+    { type: 'server_tool_use', id: `srvtoolu_${id}`, name: 'web_search', input: { query: web.query } },
+    { type: 'web_search_tool_result', tool_use_id: `srvtoolu_${id}`, content: web.results.map((r) => ({ type: 'web_search_result', ...r })) },
+  ] : []
   const chunks = text.match(/[\s\S]{1,14}/g) ?? []
   const noTools = params.tool_choice?.type === 'none'
   return {
     async *[Symbol.asyncIterator]() {
       await sleep(450)
+      if (web) {
+        yield { type: 'content_block_start', content_block: { type: 'server_tool_use', id: `srvtoolu_${id}`, name: 'web_search' } }
+        await sleep(900)
+      }
       for (const c of chunks) {
         if (opts?.signal?.aborted) return
         await sleep(30)
@@ -127,7 +145,7 @@ function streamOf(params: any, opts?: { signal?: AbortSignal }) {
       }
     },
     async finalMessage() {
-      return { stop_reason: tool && !noTools ? 'tool_use' : 'end_turn', content: noTools ? content.filter((b) => b.type === 'text') : content, usage: { output_tokens: Math.ceil(text.length / 4) } }
+      return { stop_reason: tool && !noTools ? 'tool_use' : 'end_turn', content: noTools ? content.filter((b) => b.type === 'text') : [...webBlocks, ...content], usage: { output_tokens: Math.ceil(text.length / 4) } }
     },
   }
 }
@@ -184,6 +202,17 @@ export function fakeClaude(): any {
       stream: streamOf,
       async create(params: any) {
         await sleep(700)
+        if ((params.tools ?? []).some((t: any) => t.name === 'web_search')) {
+          // find_videos' inner search: candidates are the search RESULTS; one is dead and one is not YouTube, to show the server-side filter.
+          const urls = ['https://www.youtube.com/watch?v=jNQXAC9IVRw', 'https://www.youtube.com/watch?v=aaaaaaaaaaa', 'https://example.com/not-a-video', 'https://youtu.be/aqz-KE-bpKQ', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ']
+          return {
+            stop_reason: 'end_turn',
+            content: [
+              { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_fixture', content: urls.map((url) => ({ type: 'web_search_result', url, title: url })) },
+              { type: 'text', text: 'https://www.youtube.com/watch?v=jNQXAC9IVRw | A very short clip: a good first look at how little a demo needs.\nhttps://youtu.be/aqz-KE-bpKQ | A longer open film used as a second example.' },
+            ],
+          }
+        }
         const schema = params.output_config?.format?.schema
         if (schema?.properties?.grade) {
           const learner = /<learner_answer>([\s\S]*?)<\/learner_answer>/.exec(String(params.messages?.[0]?.content))?.[1] ?? ''

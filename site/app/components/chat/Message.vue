@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookmarkPlus, Copy, RotateCcw, Sparkles, Undo2 } from '@lucide/vue'
+import { BookmarkPlus, Check, Copy, RotateCcw, Sparkles, Undo2 } from '@lucide/vue'
 import type { ChatMsg, LiveActivity } from '~/composables/useChat'
 
 const props = defineProps<{ msg: ChatMsg; base: string; isLast: boolean; sending: boolean }>()
@@ -9,6 +9,7 @@ const emit = defineEmits<{
   retry: []
   copy: []
   agent: []
+  suggest: [url: string]
   undoAgent: []
   undo: [entry: LiveActivity]
 }>()
@@ -16,7 +17,19 @@ const emit = defineEmits<{
 const saved = computed(() => !props.msg.id.startsWith('tmp-') && !props.msg.id.startsWith('live-'))
 const streaming = computed(() => props.msg.state === 'streaming')
 const quizzes = computed(() => props.msg.activity.filter((a) => a.ui?.kind === 'quiz'))
-const sources = computed(() => props.msg.activity.flatMap((a) => a.sources ?? []))
+const sources = computed(() => {
+  const seen = new Set<string>()
+  return props.msg.activity.flatMap((a) => a.sources ?? []).filter((s) => !seen.has(s.url) && !!seen.add(s.url))
+})
+/** Videos the server verified (the only ones shown), and which of them the learner already suggested. */
+const videos = computed(() => props.msg.activity.flatMap((a) => (a.ui?.kind === 'videos' ? a.ui.items : [])))
+const suggested = (url: string) => props.msg.activity.some((a) => a.videoUrl === url && !a.undone)
+const suggesting = ref<string | null>(null)
+async function suggest(url: string) {
+  suggesting.value = url
+  emit('suggest', url)
+  setTimeout(() => (suggesting.value = null), 900)
+}
 const imageUrls = computed(() => props.msg.localImages?.length ? props.msg.localImages : props.msg.images.map((i) => `${props.base}/image/${i.key}`))
 
 /** Links in tutor answers: #passage jumps to the quoted text in the lesson, /projects/... opens another lesson in the app. */
@@ -62,11 +75,22 @@ function onLink(e: MouseEvent) {
       </div>
       <p v-else-if="streaming && !msg.activity.some((a) => a.running)" class="flex items-center gap-2 text-sm text-muted-foreground" role="status"><ElfSpinner size="sm" />Thinking…</p>
       <ChatQuiz v-for="q in quizzes" :key="q.id" :base="base" :question="(q.ui as any).question" />
+      <div v-if="videos.length && !streaming" class="grid gap-3" role="list" aria-label="Videos">
+        <YoutubeEmbed v-for="v in videos" :key="v.url" role="listitem" :url="v.url" :title="v.title" :channel="v.channel" :why="v.why">
+          <template #actions>
+            <ElfButton v-if="saved && !suggested(v.url)" variant="ghost" size="sm" class="min-h-11 text-muted-foreground" :loading="suggesting === v.url" @click="suggest(v.url)"><BookmarkPlus />Suggest for this lesson</ElfButton>
+            <span v-else-if="suggested(v.url)" class="inline-flex min-h-11 items-center gap-1.5 px-2 text-xs text-muted-foreground"><Check class="size-3.5" aria-hidden="true" />Suggested</span>
+          </template>
+        </YoutubeEmbed>
+      </div>
       <p v-if="msg.state === 'stopped'" class="text-xs text-muted-foreground">Stopped.</p>
 
-      <ul v-if="sources.length && !streaming" class="flex flex-wrap gap-1.5 text-xs">
-        <li v-for="s in sources.slice(0, 5)" :key="s.url"><a :href="s.url" target="_blank" rel="noopener noreferrer" class="inline-block max-w-56 truncate rounded-md border px-2 py-1 text-muted-foreground hover:text-foreground">{{ s.title }}</a></li>
-      </ul>
+      <div v-if="sources.length && !streaming" class="flex flex-col gap-1">
+        <p class="text-xs text-muted-foreground">Sources from the web</p>
+        <ul class="flex flex-wrap gap-1.5 text-xs">
+          <li v-for="s in sources.slice(0, 6)" :key="s.url" class="min-w-0 max-w-full"><a :href="s.url" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 max-w-full items-center rounded-md border px-2.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><span class="truncate">{{ s.title }}</span></a></li>
+        </ul>
+      </div>
 
       <div v-if="!streaming && msg.content" class="-mb-1 -ml-2 flex flex-wrap items-center">
         <ElfButton variant="ghost" size="sm" class="min-h-11 text-muted-foreground" aria-label="Copy this answer" @click="emit('copy')"><Copy />Copy</ElfButton>

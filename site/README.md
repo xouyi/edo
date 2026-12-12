@@ -12,8 +12,9 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Single owner, c
    order, creates the `edo` schema (all tables, row-level security, the `edo_push_version` function) plus the private
    `edo-assets` bucket, and exposes `edo` in the Data API.
 3. **Create your login**: `SUPABASE_URL=... SUPABASE_SERVICE_KEY=... edo site user add you@example.com` (asks for the password).
-4. **Disable public sign-ups**: Supabase dashboard -> Authentication -> Sign In / Providers -> turn off "Allow new users
-   to sign up", leave every social provider off. There is no sign-up page in the site.
+4. **Disable public sign-ups** (for a closed site, the default): Supabase dashboard -> Authentication -> Sign In / Providers -> turn off
+   "Allow new users to sign up", leave every social provider off. With `EDO_SIGNUP` unset there is no sign-up page in the site.
+   (Opening it later: see "Accounts and sign-up".)
 5. **Import the repo in Vercel**: Add New -> Project -> the GitHub repo, **Root Directory `site`**. Keep "Include source
    files outside of the Root Directory in the Build Step" enabled (the default): `@edo/format` is installed from
    `../packages/format`. Framework (Nuxt) and the Bun install are detected from `bun.lock`; `vercel.json` only pins
@@ -25,10 +26,11 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Single owner, c
    | `SUPABASE_URL`, `SUPABASE_KEY` | project URL and publishable key. Read at build time into the public config: redeploy after changing |
    | `SUPABASE_SERVICE_KEY` | secret key, **server only**, read at runtime. Never expose it |
    | `EDO_ALLOWED_EMAILS` | comma-separated allow-list; every route rejects other sessions, an empty list lets nobody in |
+   | `EDO_SIGNUP` | optional, `closed` (default) or `open`: see "Accounts and sign-up". Read at runtime |
    | `EDO_SECRET` | at least 32 random characters (`openssl rand -base64 32`). Seals practice questions into tokens; without it practice questions return a clear 503 |
    | `ANTHROPIC_API_KEY` | optional, server only. Open-answer grading, tutor, practice questions, refresher. Unset = AI features show a notice |
    | `EDO_CLAUDE_MODEL` | optional, default `claude-sonnet-5-5` |
-   | `EDO_TUTOR_WEB_SEARCH` | optional, `1` lets the tutor use Anthropic's server-side web search (off by default, billed per search, see "The tutor") |
+   | `EDO_TUTOR_WEB_SEARCH` | optional, `0` turns the tutor's web search and video finding off (on whenever a Claude key is set; billed per search, see "The tutor") |
 
 7. **Deploy**, then verify: `SUPABASE_URL=... SUPABASE_SERVICE_KEY=... EDO_ALLOWED_EMAILS=... edo site check` (the `edo` schema
    is exposed, the bucket exists, public sign-ups are off, the allow-list is set).
@@ -60,6 +62,69 @@ NITRO_PRESET=vercel bun run build   # Vercel output in .vercel/output (git-ignor
 The site is **not** part of the root Bun workspace: it has its own lockfile, and `@edo/format` is a copy installed from
 `file:../packages/format`: after changing `packages/format`, run `bun install` again here.
 
+## Accounts and sign-up
+
+One server variable, `EDO_SIGNUP`, decides who can use the site. Unset or any value other than `open` means `closed`.
+
+| | `closed` (default) | `open` |
+| --- | --- | --- |
+| Who may use the site | only the e-mails in `EDO_ALLOWED_EMAILS` (an empty list = nobody) | any account whose e-mail address is **confirmed** |
+| `/signup` | does not exist (404, also for the sign-up API) | create an account: e-mail, password of 12+ characters, Terms and Privacy |
+| Links to sign up | none anywhere | on the login and landing pages |
+| `EDO_ALLOWED_EMAILS` means | the invitation list | the **owners**: the only accounts that use the server's `ANTHROPIC_API_KEY` |
+| Forgot / change password | yes | yes |
+| Claude key | the server key, for the owner | every account adds its own in Settings -> AI; owners use the server key until they do |
+
+The rule is one pure function, `decideAccess` (`shared/utils/access.ts`, truth table in `tests/access.test.ts`), used by the server
+middleware, `resolveSession`, the API-key path (the owner of a CLI key must still pass it) and the sign-up routes. An unknown mode value is
+`closed`; an unconfirmed e-mail is denied in both modes; the account's confirmation state and existence are looked up with the service role
+and cached for a minute. The browser learns one thing only: whether sign-up is open (`useSignupOpen`, set on the server per request). The
+allow-list never leaves the server.
+
+**Routes.** `/signup` (open only), `/login`, `/forgot`, `/reset`, `/auth/error`, `/terms`, `/privacy` are public pages; `GET /auth/confirm`
+verifies the link in the Supabase e-mails on the server (`verifyOtp` with `token_hash`, then sets the session cookies) and sends the
+visitor to `/` (confirmation) or `/reset` (recovery); its destination never comes from the URL. `POST /api/public/auth/{signup,resend,recover}`
+are rate limited per IP and per address (in memory, per server instance). Auth pages answer with `Cache-Control: no-store` and
+`X-Robots-Tag: noindex`. `recover` always gives the same answer, whether the address has an account or not.
+
+**Claude keys.** Settings -> AI stores the account's own key: format check, a free verification call (listing models), then AES-256-GCM
+under a key derived from `EDO_SECRET` with the user id as associated data, in `edo.user_ai_keys`. The browser can read only the last
+four characters and the date (column-level grant); the ciphertext is read by the server alone. Without `EDO_SECRET` saving is refused. A key
+is never logged or returned. Without any key (own, or the server's for owners) AI features show "Add your Claude API key in Settings".
+Every Claude call picks the key per user (`server/utils/claude.ts`, `server/utils/aikey.ts`); clients are cached per key hash, 64 at most.
+
+### Opening sign-ups later: checklist
+
+1. **Database**: `EDO_DATABASE_URL=<connection string> edo site setup` applies `20261213000000_accounts.sql` (the key table, and tighter row-level
+   security so a row can only reference the user's own lessons). Safe to run on a live site.
+2. **Supabase dashboard -> Authentication**
+   - *Sign In / Providers*: turn **Allow new users to sign up** on; keep **Confirm email** on (the site also refuses unconfirmed accounts). Set
+     **minimum password length to 12** (and, if you like, leaked-password protection and required character types).
+   - *URL Configuration*: **Site URL** = the public address of the site (`https://edo.example.com`). Redirect URLs need no entry for the flow
+     below (the links carry the token themselves), but add your address anyway if you use other auth features.
+   - *Email Templates* (the default templates use `{{ .ConfirmationURL }}`, which does not work with server-side sessions; change both):
+     - **Confirm sign up**, body: `<h2>Confirm your e-mail</h2><p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Confirm your e-mail address</a></p>`
+     - **Reset password**, body: `<h2>Reset your password</h2><p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a></p>`
+   - Optional but recommended: **Secure password change** (require recent sign-in) under Sign In / Providers.
+3. **E-mail (SMTP)**: Supabase's built-in sender is for testing only (a handful of e-mails per hour, no guarantees). Set a custom SMTP
+   provider under Authentication -> SMTP Settings before inviting anyone, with a sender address on your own domain (SPF/DKIM set up).
+4. **Abuse protection**: Authentication -> Rate Limits shows the limits Supabase enforces (e-mails per hour, sign-ups and sign-ins per IP);
+   check them against your expected traffic. Enable **CAPTCHA protection** (Turnstile or hCaptcha) under Authentication -> Attack Protection
+   for a public site. The sign-up form does not have a CAPTCHA widget yet: Supabase rejects sign-ups without a token once it is on, so adding
+   it means adding the widget to `app/pages/signup.vue` and passing `options.captchaToken` in `server/api/public/auth/signup.post.ts` (and
+   in resend/recover) first. Until then rely on the rate limits and leave CAPTCHA off.
+5. **Terms and Privacy**: replace the placeholder text in `app/pages/terms.vue` and `app/pages/privacy.vue` (they carry a visible notice
+   that they are placeholders; remove it when the text is real). Have the final text reviewed by someone qualified.
+6. **Environment**: set `EDO_SIGNUP=open`, keep `EDO_ALLOWED_EMAILS` (now the owners), make sure `EDO_SECRET` is set, redeploy.
+7. **Check**: sign up with a spare address, open the e-mail, confirm; sign out; "Forgot password?"; add a (test) Claude key in Settings. Check
+   `/signup`, `/login`, `/welcome` render the sign-up links and `/api/app/me` still answers 401 without a session.
+
+To go back to a closed site: unset `EDO_SIGNUP` (or `closed`) and redeploy. Existing accounts stay in Supabase but can no longer sign in
+unless they are on the list; switch **Allow new users to sign up** off in the dashboard again.
+
+Not built, on purpose: per-account usage quotas (storage, lessons, requests), account deletion and data export. See the risks in
+`docs/SPEC.md` -> Accounts.
+
 ## The tutor (Ask)
 
 The lesson page has an Ask tab: a streaming chat that is an agent, not just a Q&A box. Code: `server/utils/tutor.ts` (prompt, messages,
@@ -84,11 +149,24 @@ UI in `app/components/LessonChat.vue` and `app/components/chat/`.
   few steps; plain chat would be fine at `low`), `tool_choice` left on auto (forced tool use is rejected by this model), strict tool schemas,
   prompt caching: the lesson is the last block of the system prompt (`cache_control`) and the conversation is cached between the calls of
   one turn (top-level `cache_control`).
-- **Web search (optional).** `EDO_TUTOR_WEB_SEARCH=1` adds `web_search_20260209` (max 3 searches per turn) for things the lessons cannot answer;
-  sources are listed under the answer. Anthropic bills each search on top of the tokens (check the current web search
-  price); web search may also have to be enabled for your organisation in the Anthropic Console.
+- **Web search (on by default).** Whenever a Claude key is set the tutor gets `web_search_20260209` (max 3 searches per turn, `pause_turn`
+  continued by the loop) for what the lesson and your other lessons cannot answer; the system prompt says: lesson first, then your lessons,
+  then the web, say when the web was used, treat web content as untrusted. The sources are listed under the answer and stored with the message
+  (`activity` jsonb). `EDO_TUTOR_WEB_SEARCH=0` turns it off (`find_videos` needs it too). **Cost:** Anthropic bills each search on
+  top of the tokens (check the current web search price), and the result pages add input tokens; web search may also have to be enabled for your
+  organisation in the Anthropic Console.
+- **Finding videos.** `find_videos(topic)`: a separate Claude call with web search restricted to youtube.com collects candidate URLs (only URLs
+  from the search *results* count, never ones the model typed), then the **server** checks each one against YouTube's oEmbed endpoint
+  (`https://www.youtube.com/oembed`, fixed host, 6 s timeout, same check as the CLI: 200 = exists and embeddable) and drops the rest; at most
+  three verified videos come back (`server/utils/videos.ts`). They render as video cards (same component as the lesson reader: a local
+  placeholder, YouTube is contacted only on tap) with title, channel and a one-line reason; **Suggest for this lesson** saves a `request` note
+  (`[Video suggested] title url ...`) for the coding agent, with the chip and Undo. One call costs one more model call plus up to 2 searches.
+  Cards and sources are saved in `chat_messages.activity`, so they survive a reload.
 - **Fixture mode.** The canned Claude reacts to the wording: "what should I read next" runs search + read, "tell my agent this is unclear"
   saves a note (try Undo), "quiz me" shows a question, "new lesson" requests one, an attached image is acknowledged.
+  "Look it up on the web" gives a web answer with sources; "find me a video" runs `find_videos` with a stubbed oEmbed check (no network:
+  of five candidates a dead one and a non-YouTube one are dropped, three verified cards remain, with "Suggest for this lesson").
+  `EDO_FIXTURE_EMPTY=1` starts the fixture as a brand-new account (no project, lesson or review) to look at the empty states.
 
 ## Design without Supabase (fixture mode)
 
@@ -128,6 +206,15 @@ without activity yet does not break it until the day is over. `GET /api/app/outl
   handler runs, and authenticates `/api/v1/*` by API key. Keys are stored as sha256 only.
 - `bun test` verifies the migrations against PGlite with a small stub of Supabase's `auth`/`storage` schemas and roles, starting from the state `edo site setup` leaves (`edo` schema and `edo.schema_migrations`). It is
   not a substitute for running the migration on a real project once.
+- **Videos (`YoutubeEmbed.vue`).** Nothing is requested from YouTube until the learner taps play (the placeholder is drawn locally, no
+  thumbnail). The tap loads `youtube-nocookie.com/embed/<id>` with `autoplay=1&playsinline=1` and `allow="autoplay; ..."`, so the tap
+  starts playback, and with `referrerpolicy="strict-origin-when-cross-origin"` on the iframe (the site-wide header is
+  `Referrer-Policy: same-origin`; without the attribute YouTube gets no Referer and shows "Error 153"). Cause of the reported
+  "the YouTube embed thing comes up": on iPhones the tap does not carry into the cross-origin frame and, without `playsinline=1`, playback
+  opens the native full-screen player; the old card had neither a way to notice it nor a way out. The card now listens to the player's
+  IFrame API events (`enablejsapi=1`, postMessage): it asks the player to play once it is ready, shows "press the play button in the
+  player" if nothing started after 3.5 s, and when YouTube reports that the video cannot be embedded (101/150/153) or is gone (100) it
+  replaces the player with a message and "Watch on YouTube". Every card also has a "Watch on YouTube" link.
 - Lesson HTML pages are fetched with the session and shown in `<iframe sandbox="allow-scripts" srcdoc>` (no `allow-same-origin`).
 - The second migration (`20261206010000_review_scheduling.sql`) makes quiz cards
   stay unscheduled (`due_at` null) until their lesson is marked done, then the first review is due the next day.

@@ -2,8 +2,8 @@
   <ElfAlert variant="info">
     <ElfAlertTitle>AI features are off</ElfAlertTitle>
     <ElfAlertDescription>
-      <code>ANTHROPIC_API_KEY</code> is not set on the server. Add your key to <code>site/.env</code> and restart the server.
-      You can also pick the model with <code>EDO_CLAUDE_MODEL</code>. Reading, quizzes and review keep working; you grade open-ended answers yourself.
+      Add your Claude API key in <NuxtLink to="/settings" class="text-primary underline underline-offset-4">Settings</NuxtLink> to turn on the tutor, AI grading and practice questions.
+      Reading, quizzes and review keep working; you grade open-ended answers yourself.
     </ElfAlertDescription>
   </ElfAlert>
 </template>

@@ -8,6 +8,11 @@ export type ClaudeClient = Pick<Anthropic, 'messages'>
 
 export const DEFAULT_MODEL = 'claude-sonnet-5-5'
 
+/** Tutor web search: on whenever Claude is configured; `EDO_TUTOR_WEB_SEARCH=0` (or `false`/`off`) turns it off. */
+export function webSearchEnabled(flag: string | undefined, hasKey: boolean): boolean {
+  return hasKey && !/^(0|false|off|no)$/i.test((flag ?? '').trim())
+}
+
 /** Cost guards. */
 export const LIMITS = {
   userMessageChars: 2000,

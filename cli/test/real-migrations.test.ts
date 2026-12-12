@@ -24,7 +24,7 @@ test('edo site setup applies the real migrations and exposes the edo schema', as
     expect(first.json.applied.length).toBeGreaterThanOrEqual(2)
 
     const tables = (await db.query<{ tablename: string }>("select tablename from pg_tables where schemaname = 'edo' order by 1")).rows.map((r) => r.tablename)
-    expect(tables).toEqual(['api_keys', 'chat_messages', 'feedback', 'lesson_versions', 'lessons', 'progress', 'projects', 'quiz_cards', 'quiz_reviews', 'schema_migrations'])
+    expect(tables).toEqual(['api_keys', 'chat_messages', 'feedback', 'lesson_versions', 'lessons', 'progress', 'projects', 'quiz_cards', 'quiz_reviews', 'schema_migrations', 'user_ai_keys'])
     expect((await db.query("select 1 from pg_tables where schemaname = 'public'")).rows).toEqual([])
     expect((await db.query<{ public: boolean }>("select public from storage.buckets where id = 'edo-assets'")).rows).toEqual([{ public: false }])
     const conf = (await db.query<{ rolconfig: string[] }>("select rolconfig from pg_roles where rolname = 'authenticator'")).rows[0]?.rolconfig ?? []

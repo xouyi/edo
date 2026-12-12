@@ -189,23 +189,38 @@ The server:
 
 ### Accounts
 
-<!-- ACCOUNTS: owner to update. Written from what the code does today. -->
-
-Today the site is closed: no public sign-up page. A login exists only if it was created (`edo site user add <email>`, or the
-Supabase dashboard), and the server additionally checks the e-mail against the `EDO_ALLOWED_EMAILS` allow-list on every request. An
-empty list lets nobody in. Supabase's own sign-up endpoint should be turned off (`edo site check` verifies it).
-
-An open mode (`EDO_SIGNUP=open`, sign-up with e-mail confirmation, password reset, per-user Claude API keys) is being added and is
-not described here until it exists.
+- Access mode. One server variable, `EDO_SIGNUP`: `closed` (default; unset or any other value) or `open`.
+  - `closed`: only e-mails in `EDO_ALLOWED_EMAILS` may use the site; an empty list means nobody. There is no
+    `/signup` (404) and the UI never offers sign-up. Logins are created with `edo site user add <email>`.
+  - `open`: anyone can create an account at `/signup`; any account with a confirmed e-mail address may use the
+    site. `EDO_ALLOWED_EMAILS` then names the owners, the only accounts that use the server's `ANTHROPIC_API_KEY`.
+- One access rule, a pure function (`decideAccess`: mode, allow-list, e-mail, confirmed -> allowed with an
+  `owner` flag, or denied with a reason `invitation-only` / `unconfirmed` / `no-email`). It is applied by the
+  server middleware, by session resolution and by the API-key path. An unknown mode is `closed`; an
+  unconfirmed e-mail is denied in both modes; confirmation and existence of the account are checked with the
+  service role (cached for a minute). The browser learns only whether sign-up is open.
+- E-mail confirmation is required. Links in the Supabase e-mails go to `/auth/confirm`, which verifies the
+  token on the server (`verifyOtp`, token-hash flow) and sets the session. Password reset: `/forgot` (always
+  the same answer), `/reset`; change password and "sign out everywhere" are in Settings. Passwords have a
+  minimum of 12 characters. `/terms` and `/privacy` are placeholders the operator must write.
+- Claude costs: every account brings its own Claude API key (Settings -> AI). The key is checked with a free
+  call, encrypted with AES-256-GCM under a key derived from `EDO_SECRET` with the user id as associated data,
+  and stored in `edo.user_ai_keys`. The browser can read only the last four characters and the date; the
+  ciphertext is readable by the server alone. The server key serves owner accounts only. Without a key,
+  AI features show "Add your Claude API key in Settings".
+- Row-level security: besides `user_id = auth.uid()`, rows that reference a lesson or a quiz card must
+  reference the user's own.
+- Not built: per-account quotas, account deletion, data export, CAPTCHA (see `site/README.md`).
 
 ### Data
 
 All tables and functions live in the Postgres schema `edo`, not `public`; every Supabase client
 uses `db: { schema: 'edo' }`. `anon` has no privileges there at all. Migration files run once each,
 in name order, one transaction per file, and are never edited after being applied. `edo site setup` records them in
-`edo.schema_migrations`. The three migrations: `20261206000000_init.sql` (schema, tables, RLS, `edo_push_version`, the private
+`edo.schema_migrations`. The four migrations: `20261206000000_init.sql` (schema, tables, RLS, `edo_push_version`, the private
 `edo-assets` bucket), `20261206010000_review_scheduling.sql` (quiz cards stay unscheduled until the lesson is marked done),
-`20261212000000_tutor_agent.sql` (chat quotes, images and tool activity; chat image storage policies).
+`20261212000000_tutor_agent.sql` (chat quotes, images and tool activity; chat image storage policies),
+`20261213000000_accounts.sql` (per-user Claude key storage; rows may only reference the user's own lessons and cards).
 
 Data model (see `supabase/migrations`): `api_keys`, `projects`, `lessons`, `lesson_versions`
 (frontmatter, body, quiz, files, content hash, version number), `progress`, `feedback`,

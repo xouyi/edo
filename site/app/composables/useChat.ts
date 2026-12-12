@@ -41,7 +41,7 @@ export function describeFailure(e: unknown): ChatFailure {
   const code = e instanceof StreamError ? e.code : ((e as { data?: { data?: { code?: string } } })?.data?.data?.code ?? 'network')
   const wait = e instanceof StreamError ? e.retryAfterSec : (e as { data?: { data?: { retryAfterSec?: number } } })?.data?.data?.retryAfterSec
   switch (code) {
-    case 'ai_not_configured': return { code, message: 'The tutor is switched off.', hint: 'Set ANTHROPIC_API_KEY on the server to turn it on.', canRetry: false }
+    case 'ai_not_configured': return { code, message: 'The tutor is switched off.', hint: 'Add your Claude API key in Settings to turn it on.', canRetry: false }
     case 'rate_limited': return { code, message: 'You are asking faster than the tutor allows.', hint: `Try again ${wait ? `in ${wait} seconds` : 'in a minute'}.`, canRetry: true }
     case 'ai_refused': return { code, message: 'The model declined to answer this.', hint: 'Rephrase the question, or ask about a different part of the lesson.', canRetry: true }
     case 'image_too_large': return { code, message: 'The images are too large to send.', hint: 'Remove one, or attach smaller screenshots.', canRetry: false }
@@ -193,6 +193,12 @@ export function useChat(project: () => string, lesson: () => string) {
     entry.undone = true
   }
 
+  /** "Suggest for this lesson" on a video card: saves a request note for the agent and shows its chip with Undo. */
+  async function suggestVideo(m: ChatMsg, url: string) {
+    const r = await api<{ entry: LiveActivity }>(`${base.value}/video`, { method: 'POST', body: { messageId: m.id, url } })
+    m.activity.push(r.entry)
+  }
+
   async function sendToAgent(m: ChatMsg) {
     const r = await api<{ id: string }>(`${base.value}/note`, { method: 'POST', body: { messageId: m.id } })
     m.agentNote = { id: r.id }
@@ -204,5 +210,5 @@ export function useChat(project: () => string, lesson: () => string) {
     m.agentNote.undone = true
   }
 
-  return { base, messages, sending, failure, setHistory, send, retry, stop, clear, undoNote, sendToAgent, undoAgentNote }
+  return { base, messages, sending, failure, setHistory, send, retry, stop, clear, undoNote, suggestVideo, sendToAgent, undoAgentNote }
 }

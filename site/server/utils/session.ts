@@ -1,10 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server'
+import { decideAccess, parseSignupMode, type AccessDecision, type SignupMode } from '../../shared/utils/access'
+import { accountStatus } from './accounts'
 
 export interface SessionUser {
   id: string
   email: string
+  /** The e-mail is in `EDO_ALLOWED_EMAILS`: this account may use the server's Claude key (and, in `closed` mode, is the only kind that may sign in). */
+  owner: boolean
   /** Queries against the `edo` schema with the user's JWT, so RLS applies. */
   db: ReturnType<SupabaseClient['schema']>
   /** Storage API of the same user-scoped client (the storage schema is separate from `edo`). */
@@ -13,16 +17,26 @@ export interface SessionUser {
 
 export const DB_SCHEMA = 'edo'
 
-export type SessionState = { user: SessionUser } | { denied: 'anonymous' | 'not-allowed' }
+export type SessionState = { user: SessionUser } | { denied: 'anonymous' | 'not-allowed' | 'unconfirmed' }
+
+/** `EDO_SIGNUP` from the server environment: `open` or `closed` (default; any other value means closed). */
+export function currentSignupMode(): SignupMode {
+  return parseSignupMode(process.env.EDO_SIGNUP ?? useRuntimeConfig().edoSignup)
+}
+
+/** Applies the access rule with the current environment. `confirmed` must be what the account lookup said. */
+export function accessFor(email: string | null | undefined, confirmed: boolean | null | undefined): AccessDecision {
+  return decideAccess({ mode: currentSignupMode(), allowList: currentAllowList(), email, confirmed })
+}
 
 export function currentAllowList(): string[] {
   return parseAllowList(process.env.EDO_ALLOWED_EMAILS ?? useRuntimeConfig().edoAllowedEmails)
 }
 
-async function userState(event: H3Event, id: string, email: string): Promise<SessionState> {
+async function userState(event: H3Event, id: string, email: string, owner: boolean): Promise<SessionState> {
   // The module's server client ignores `clientOptions.db`, so the schema is chosen here, once, for every query.
   const client = (await serverSupabaseClient(event)) as SupabaseClient
-  return { user: { id, email, db: client.schema(DB_SCHEMA), storage: client.storage } }
+  return { user: { id, email, owner, db: client.schema(DB_SCHEMA), storage: client.storage } }
 }
 
 /** Resolves the Supabase session and applies the allow-list. Cached per request. */
@@ -38,10 +52,18 @@ export async function resolveSession(event: H3Event): Promise<SessionState> {
   try {
     const claims = await serverSupabaseUser(event)
     if (claims?.sub) {
-      const email = typeof claims.email === 'string' ? claims.email : ''
-      state = isAllowedEmail(email, currentAllowList())
-        ? await userState(event, claims.sub, email)
-        : { denied: 'not-allowed' }
+      const claimed = typeof claims.email === 'string' ? claims.email : ''
+      // Cheap first: the mode and the allow-list need no lookup (an unknown address in closed mode costs nothing).
+      const first = accessFor(claimed, true)
+      if (!first.allowed) state = { denied: 'not-allowed' }
+      else {
+        // The JWT does not say whether the e-mail is confirmed or the account still exists: ask (cached for a minute).
+        const account = await accountStatus(claims.sub)
+        const d = account ? accessFor(account.email, account.confirmed) : null
+        if (!account || !d) state = { denied: 'not-allowed' }
+        else if (d.allowed) state = await userState(event, claims.sub, account.email ?? claimed, d.owner)
+        else state = { denied: d.reason === 'unconfirmed' ? 'unconfirmed' : 'not-allowed' }
+      }
     }
   } catch {
     state = { denied: 'anonymous' }

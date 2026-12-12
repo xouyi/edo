@@ -160,6 +160,21 @@ body {
   /* Dialog and sheet buttons, the copy button of code blocks, toast actions. */
   :is([data-slot="alert-dialog-footer"], [data-slot="dialog-footer"], [data-slot="sheet-footer"]) [data-slot="button"] { min-height: 2.75rem; }
   [data-slot="code-block-actions"] button { min-width: 2.75rem; min-height: 2.75rem; }
+  /* Menus, selects and the icon rail of the sidebar: finger-sized on every touch screen, whatever its width. */
+  :is([data-slot="select-trigger"], [data-slot="select-item"], [data-slot="dropdown-menu-item"], [data-slot="dropdown-menu-radio-item"], [data-slot="dropdown-menu-checkbox-item"]) { min-height: 2.75rem; }
+  [data-slot="sidebar-provider"] { --sidebar-width-icon: 3.75rem !important; }
+  /* Important declarations in a layer beat unlayered ones, and Tailwind's size-8! lives in `utilities`: so these sit there too, more specific. */
+  @layer utilities {
+    [data-slot="sidebar-trigger"][data-slot] { width: 2.75rem !important; height: 2.75rem !important; }
+    [data-slot="sidebar"][data-collapsible="icon"] [data-slot="sidebar-menu-button"]:is(a, button) { width: 2.75rem !important; height: 2.75rem !important; padding: 0.625rem !important; }
+  }
+  /* The rail is a mouse drag handle; it is a 16px sliver that a finger cannot use. */
+  [data-slot="sidebar-rail"] { display: none; }
+  [data-slot="breadcrumb-link"] { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  [data-slot="command-input"] { min-height: 2.75rem; }
+  :is([data-slot$="dialog-footer"], [data-slot="sheet-footer"]) button { min-height: 2.75rem; }
+  [data-slot="select-trigger"][data-size] { min-height: 2.75rem; }
+  html[data-sb='icon'] [data-slot='sidebar-menu-button'] { width: 2.75rem; height: 2.75rem; }
 }
 
 /* ---- sidebar: first paint on tablets ---------------------------------------------------------------------------
@@ -174,4 +189,34 @@ body {
   html[data-sb='icon'] :is([data-slot='sidebar-group-label'], [data-slot='sidebar-menu-badge'], [data-slot='sidebar-menu-sub'], [data-slot='sidebar'] kbd, [data-slot='sidebar'] em) { display: none; }
   html[data-sb='icon'] [data-slot='sidebar-menu-button'] { width: 2rem; height: 2rem; padding: 0.5rem; transition: none; }
   html[data-sb='icon'] [data-slot='sidebar-menu-button'][data-size='lg'] { padding: 0; }
+}
+
+/* ---- wide tables: a soft fade on the side(s) that still have more to scroll to --------------------------------------
+   `data-fade-start` / `data-fade-end` are set by useScrollFades (AppShell) on every .elf-md-table that overflows. */
+.elf-md-table[data-fade-end]:not([data-fade-start]) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.75rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.75rem), transparent); }
+.elf-md-table[data-fade-start]:not([data-fade-end]) { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.75rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.75rem), transparent); }
+.elf-md-table[data-fade-start][data-fade-end] { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.75rem, #000 calc(100% - 2.75rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.75rem, #000 calc(100% - 2.75rem), transparent); }
+
+/* ---- disabled primary buttons: plainly disabled, still a button -------------------------------------------------
+   The default look is the primary colour at half opacity, which on a light-on-dark theme is a flat grey slab. */
+[data-slot='button'][data-variant='default']:disabled,
+[data-slot='button'][data-variant='default'][aria-disabled='true'] {
+  opacity: 1;
+  background: var(--elf-muted);
+  color: var(--elf-muted-foreground);
+  box-shadow: inset 0 0 0 1px var(--elf-border);
+  cursor: not-allowed;
+}
+
+/* ---- dialogs and sheets always fit the screen: in landscape on a phone they scroll inside themselves ---------------- */
+:is([data-slot='dialog-content'], [data-slot='alert-dialog-content']) {
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[data-slot='sheet-content'] { overflow-y: auto; overscroll-behavior: contain; }
+
+@media (pointer: coarse) {
+  [data-slot='theme-switcher'], [data-slot='theme-switcher'] button { min-height: 2.75rem; }
+  [data-sonner-toast] [data-close-button], [data-slot='toast-close'] { width: 2.75rem; height: 2.75rem; }
 }

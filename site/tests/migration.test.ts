@@ -161,16 +161,16 @@ describe('row-level security', () => {
   })
 })
 
-const EDO_TABLES = ['api_keys', 'projects', 'lessons', 'lesson_versions', 'progress', 'feedback', 'quiz_cards', 'quiz_reviews', 'chat_messages']
+const EDO_TABLES = ['api_keys', 'projects', 'lessons', 'lesson_versions', 'progress', 'feedback', 'quiz_cards', 'quiz_reviews', 'chat_messages', 'user_ai_keys']
 
 describe('schema edo: privileges', () => {
-  test('both files apply in order, in transactions, on the empty state the CLI leaves', async () => {
+  test('all files apply in order, in transactions, on the empty state the CLI leaves', async () => {
     const empty = await freshDb(0)
     expect((await empty.query<any>(`select count(*)::int as n from pg_tables where schemaname = 'public'`)).rows[0].n).toBe(0)
     await applyMigrations(empty)
     const done = await empty.query<any>('select name from edo.schema_migrations order by name')
     expect(done.rows.map((r) => r.name)).toEqual(migrationFiles().map((f) => f.name))
-    expect(migrationFiles()).toHaveLength(3)
+    expect(migrationFiles()).toHaveLength(4)
     // nothing landed outside edo (storage bucket and policy aside)
     const strays = await empty.query<any>(
       `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace

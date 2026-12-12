@@ -1,17 +1,9 @@
+import { accessFor } from './session'
+import { accountStatus } from './accounts'
 import type { H3Event } from 'h3'
 
 const limiter = createRateLimiter(120, 60_000)
 const TOUCH_EVERY_MS = 60_000
-const emailCache = new Map<string, { email: string; until: number }>()
-
-async function ownerEmail(userId: string): Promise<string | null> {
-  const hit = emailCache.get(userId)
-  if (hit && hit.until > Date.now()) return hit.email
-  const { data, error } = await serviceClient().auth.admin.getUserById(userId)
-  const email = error ? null : (data.user?.email ?? null)
-  if (email) emailCache.set(userId, { email, until: Date.now() + 5 * 60_000 })
-  return email
-}
 
 /** Authenticates `Authorization: Bearer edo_...` and returns the key's owner. Throws HttpProblem. */
 export async function authenticateApiKey(event: H3Event): Promise<ApiAuth> {
@@ -40,10 +32,13 @@ export async function authenticateApiKey(event: H3Event): Promise<ApiAuth> {
     await db.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', data.id)
   }
 
-  const email = await ownerEmail(data.user_id)
-  if (!email) throw new HttpProblem(401, 'unauthorized', 'key owner not found')
-  if (!isAllowedEmail(email, currentAllowList())) {
-    throw new HttpProblem(403, 'forbidden', 'key owner is not on the allow-list')
+  // The key's owner must still pass the same rule as a browser session (mode, allow-list, confirmed e-mail, account exists).
+  const account = await accountStatus(data.user_id)
+  if (!account?.email) throw new HttpProblem(401, 'unauthorized', 'key owner not found')
+  const access = accessFor(account.email, account.confirmed)
+  if (!access.allowed) {
+    throw new HttpProblem(403, 'forbidden', access.reason === 'unconfirmed' ? 'key owner has not confirmed their e-mail address' : 'key owner is not on the allow-list')
   }
+  const email = account.email
   return { userId: data.user_id, email, keyId: data.id, keyName: data.name, keyPrefix: data.prefix }
 }

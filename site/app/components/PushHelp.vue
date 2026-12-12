@@ -38,15 +38,15 @@ function setHidden(v: boolean) {
         <p class="mt-3 text-sm text-muted-foreground">
           Ask your agent for a lesson (for example “I didn't understand this, make a lesson”), then run <code>edo push</code>.
         </p>
-        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <NuxtLink to="/settings" class="text-primary underline underline-offset-4">Create an API key</NuxtLink>
-          <NuxtLink to="/guide" class="text-primary underline underline-offset-4">Read the guide</NuxtLink>
-          <ElfButton variant="ghost" size="sm" class="ml-auto" @click="setHidden(true)">Hide these steps</ElfButton>
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-0 text-sm">
+          <NuxtLink to="/settings" class="inline-flex min-h-11 items-center text-primary underline underline-offset-4">Create an API key</NuxtLink>
+          <NuxtLink to="/guide" class="inline-flex min-h-11 items-center text-primary underline underline-offset-4">Read the guide</NuxtLink>
+          <ElfButton variant="ghost" size="sm" class="ml-auto min-h-11" @click="setHidden(true)">Hide these steps</ElfButton>
         </div>
       </template>
-      <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <NuxtLink to="/guide" class="text-primary underline underline-offset-4">Read the guide</NuxtLink>
-        <ElfButton variant="ghost" size="sm" @click="setHidden(false)">Show setup steps</ElfButton>
+      <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-0 text-sm">
+        <NuxtLink to="/guide" class="inline-flex min-h-11 items-center text-primary underline underline-offset-4">Read the guide</NuxtLink>
+        <ElfButton variant="ghost" size="sm" class="min-h-11" @click="setHidden(false)">Show setup steps</ElfButton>
       </div>
     </ElfEmptyContent>
   </ElfEmpty>

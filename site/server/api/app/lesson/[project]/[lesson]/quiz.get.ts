@@ -3,5 +3,5 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store')
   const { lesson } = await loadLesson(event, user)
   const { version, questions } = await currentVersion(user, lesson)
-  return { version, ai: aiEnabled(), questions: questions.map(publicQuestion) }
+  return { version, ai: await aiEnabled(user), questions: questions.map(publicQuestion) }
 })

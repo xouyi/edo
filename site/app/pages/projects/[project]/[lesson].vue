@@ -239,7 +239,7 @@ async function openPage(p: { file: string; title: string }, ev?: Event) {
   pageBusy.value = true
   try {
     const html = await api<string>(`/api/app/page/${projectSlug}/${lessonSlug}/${viewed.value}/${p.file}`, { responseType: 'text' })
-    pageDoc.value = `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">${html}`
+    pageDoc.value = `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">${html}<script>addEventListener('keydown',function(e){if(e.key==='Escape')parent.postMessage('edo:page-escape','*')})<\/script>`
   } catch (e) {
     pageOpen.value = false
     toast.error('Could not open the page', { description: errorMessage(e) })
@@ -249,6 +249,13 @@ async function openPage(p: { file: string; title: string }, ev?: Event) {
 }
 const pageDoc = ref('')
 const pageBusy = ref(false)
+// Escape pressed while focus is inside the frame never reaches this document: the frame reports it and the sheet closes.
+const pageFrame = ref<HTMLIFrameElement | null>(null)
+function onFrameMessage(e: MessageEvent) {
+  if (e.data === 'edo:page-escape' && pageFrame.value && e.source === pageFrame.value.contentWindow) pageOpen.value = false
+}
+onMounted(() => window.addEventListener('message', onFrameMessage))
+onBeforeUnmount(() => window.removeEventListener('message', onFrameMessage))
 // Same restrictions the server sends as headers, repeated as a meta tag because the document is delivered as srcdoc.
 const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
 
@@ -263,6 +270,8 @@ const panelUsed = ref(false)
 const sheetOpen = ref(false)
 const sheetUsed = ref(false)
 const sheet = ref<HTMLElement | null>(null)
+const tabsAnchorEl = ref<{ $el: HTMLElement } | null>(null)
+const tabsAnchor = computed(() => tabsAnchorEl.value?.$el ?? null)
 let returnTo: HTMLElement | null = null
 let savedY = 0
 
@@ -273,7 +282,8 @@ function openTool(which: 'quiz' | 'ask') {
   } else if (mode.value === 'tablet') {
     savedY = window.scrollY
     view.value = which
-    window.scrollTo({ top: 0 })
+    // Bring the tab bar to the top (not the very top of the page: in landscape the lesson header alone fills the screen).
+    void nextTick(() => tabsAnchor.value?.scrollIntoView({ block: 'start' }))
   } else {
     returnTo = document.activeElement as HTMLElement | null
     sheetOpen.value = sheetUsed.value = true
@@ -312,7 +322,20 @@ function askAboutSelection() {
   openTool('ask')
 }
 function onEsc(e: KeyboardEvent) {
-  if (e.key === 'Escape' && sheetOpen.value) closeTool()
+  if (!sheetOpen.value || e.defaultPrevented) return
+  // Something on top of the sheet (the image viewer, a dialog, a menu) takes this key; the sheet stays out of it.
+  if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [data-reka-popper-content-wrapper]')) return
+  if (e.key === 'Escape') return closeTool()
+  // The sheet is modal: Tab cycles inside it instead of walking into the page behind.
+  if (e.key !== 'Tab' || !sheet.value) return
+  const items = [...sheet.value.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null && !el.closest('[inert],[hidden]'))
+  const first = items[0]
+  const last = items[items.length - 1]
+  if (!first || !last) return
+  const at = document.activeElement
+  if (!sheet.value.contains(at)) { e.preventDefault(); (e.shiftKey ? last : first).focus() }
+  else if (e.shiftKey && at === first) { e.preventDefault(); last.focus() }
+  else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
 }
 onMounted(() => window.addEventListener('keydown', onEsc))
 onBeforeUnmount(() => window.removeEventListener('keydown', onEsc))
@@ -373,18 +396,18 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
             </ElfPopover>
             <ElfDropdownMenu>
               <ElfDropdownMenuTrigger as-child>
-                <ElfButton variant="ghost" size="sm" class="min-h-11 gap-1 text-muted-foreground md:min-h-9" aria-label="Version history and more">
+                <ElfButton variant="ghost" size="sm" class="min-h-9 gap-1 text-muted-foreground pointer-coarse:min-h-11" aria-label="Version history and more">
                   v{{ viewed }}<span v-if="!isLatest" class="text-warning-text">· old</span><ChevronDown class="size-4" />
                 </ElfButton>
               </ElfDropdownMenuTrigger>
               <ElfDropdownMenuContent align="end" class="w-72">
                 <ElfDropdownMenuLabel>Version history</ElfDropdownMenuLabel>
                 <ElfDropdownMenuRadioGroup :model-value="String(viewed)" @update:model-value="pickVersion">
-                  <ElfDropdownMenuRadioItem v-for="v in data.versions" :key="v.number" :value="String(v.number)" class="min-h-11 md:min-h-8">{{ versionLabel(v) }}</ElfDropdownMenuRadioItem>
+                  <ElfDropdownMenuRadioItem v-for="v in data.versions" :key="v.number" :value="String(v.number)" class="min-h-8 pointer-coarse:min-h-11">{{ versionLabel(v) }}</ElfDropdownMenuRadioItem>
                 </ElfDropdownMenuRadioGroup>
                 <ElfDropdownMenuSeparator />
-                <ElfDropdownMenuItem class="min-h-11 md:min-h-8" @select="refresher?.load()"><Sparkles />Remind me what this said</ElfDropdownMenuItem>
-                <ElfDropdownMenuItem class="min-h-11 md:min-h-8" @select="openGeneral"><MessageSquarePlus />Leave feedback</ElfDropdownMenuItem>
+                <ElfDropdownMenuItem class="min-h-8 pointer-coarse:min-h-11" @select="refresher?.load()"><Sparkles />Remind me what this said</ElfDropdownMenuItem>
+                <ElfDropdownMenuItem class="min-h-8 pointer-coarse:min-h-11" @select="openGeneral"><MessageSquarePlus />Leave feedback</ElfDropdownMenuItem>
               </ElfDropdownMenuContent>
             </ElfDropdownMenu>
           </div>
@@ -407,7 +430,7 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
       </ElfAlert>
 
       <!-- Tablets: the existing tabs. The text stays mounted so coming back keeps your place. -->
-      <ElfTabs v-model="view" class="mt-6 hidden md:block lg:hidden">
+      <ElfTabs ref="tabsAnchorEl" v-model="view" class="mt-6 hidden scroll-mt-16 md:block lg:hidden">
         <ElfTabsList aria-label="Lesson sections" class="w-full">
           <ElfTabsTrigger value="read" class="min-h-11 flex-1">Read</ElfTabsTrigger>
           <ElfTabsTrigger value="quiz" class="min-h-11 flex-1"><Lightbulb class="size-4" />Quiz</ElfTabsTrigger>
@@ -506,7 +529,7 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
     >
       <div class="flex items-center justify-between gap-2 border-b px-4 py-1.5">
         <h2 class="text-sm font-semibold">Quiz and tutor</h2>
-        <ElfButton variant="ghost" size="icon" class="size-10" aria-label="Collapse the panel" @click="closeTool"><PanelRightClose /></ElfButton>
+        <ElfButton variant="ghost" size="icon" class="size-11" aria-label="Collapse the panel" @click="closeTool"><PanelRightClose /></ElfButton>
       </div>
       <div class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4">
         <LessonPanel v-model:tab="tool" v-model:quote="chatQuote" surface="card" :project="projectSlug" :lesson="lessonSlug" :latest="isLatest" />
@@ -584,6 +607,7 @@ const barHidden = computed(() => chrome.value.hidden || sel.visible.value || she
         <ElfSkeleton v-if="pageBusy" class="m-4 h-40 shrink-0" />
         <iframe
           v-if="pageOpen && page && pageDoc"
+          ref="pageFrame"
           :srcdoc="pageDoc"
           :title="page.title"
           sandbox="allow-scripts"

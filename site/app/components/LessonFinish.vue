@@ -56,6 +56,6 @@ const nextTo = computed(() => (props.next ? `/projects/${props.project}/${props.
       <NuxtLink :to="`/projects/${project}`">Back to the project</NuxtLink>
     </ElfButton>
 
-    <ElfButton variant="ghost" size="sm" class="-ml-2 mt-6 min-h-11 text-muted-foreground md:min-h-9" @click="emit('feedback')"><MessageSquarePlus />Leave feedback on this lesson</ElfButton>
+    <ElfButton variant="ghost" size="sm" class="-ml-2 mt-6 min-h-9 pointer-coarse:min-h-11 text-muted-foreground " @click="emit('feedback')"><MessageSquarePlus />Leave feedback on this lesson</ElfButton>
   </section>
 </template>

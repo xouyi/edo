@@ -1,34 +1,35 @@
-import Anthropic from '@anthropic-ai/sdk'
 import type { H3Event } from 'h3'
 import type { Question } from '@edo/format'
 import { AiError, DEFAULT_MODEL, type ClaudeClient } from './ai'
 import { createRateLimiter } from './ratelimit'
+import { clientForKey, loadOwnKey, pickClaudeKey, type KeySource } from './aikey'
 
-let cached: { key: string; client: Anthropic } | undefined
-
-/** Key and model come from the server environment only; runtimeConfig here is private (never `public`). */
-export function claudeSetup(): { client: ClaudeClient; model: string } | null {
+/** The model is a server setting (the same for every account); the key is per account (see aikey.ts): its own, else the server's for owner accounts. */
+export async function claudeSetup(user: { id: string; owner: boolean }): Promise<{ client: ClaudeClient; model: string; source: KeySource } | null> {
   // Dev only (removed from production builds): canned answers for `EDO_FIXTURE=1 bun run dev`.
   // With EDO_FIXTURE_NO_AI=1 as well, the site behaves as if no API key were set (the notice and the self-grading fallback can be seen).
-  if (import.meta.dev && process.env.EDO_FIXTURE === '1') return process.env.EDO_FIXTURE_NO_AI === '1' ? null : (globalThis as unknown as { __edoFixtureApi: { claude(): { client: ClaudeClient; model: string } } }).__edoFixtureApi.claude()
+  if (import.meta.dev && process.env.EDO_FIXTURE === '1') return process.env.EDO_FIXTURE_NO_AI === '1' ? null : { ...(globalThis as unknown as { __edoFixtureApi: { claude(): { client: ClaudeClient; model: string } } }).__edoFixtureApi.claude(), source: 'server' as const }
   const cfg = useRuntimeConfig()
-  const key = (process.env.ANTHROPIC_API_KEY || cfg.anthropicApiKey || '').trim()
-  if (!key) return null
-  if (cached?.key !== key) cached = { key, client: new Anthropic({ apiKey: key, maxRetries: 1, timeout: 60_000 }) }
-  return { client: cached.client, model: (process.env.EDO_CLAUDE_MODEL || cfg.edoClaudeModel || DEFAULT_MODEL).trim() }
+  const picked = pickClaudeKey({
+    ownKey: await loadOwnKey(user.id),
+    serverKey: (process.env.ANTHROPIC_API_KEY || cfg.anthropicApiKey || '').trim() || null,
+    owner: user.owner,
+  })
+  if (!picked) return null
+  return { client: clientForKey(picked.key), model: (process.env.EDO_CLAUDE_MODEL || cfg.edoClaudeModel || DEFAULT_MODEL).trim(), source: picked.source }
 }
 
-/** Anthropic's server-side web search for the tutor. Off unless EDO_TUTOR_WEB_SEARCH=1 (it bills per search on top of tokens). */
-export function tutorWebSearch(): boolean {
-  return (process.env.EDO_TUTOR_WEB_SEARCH || '').trim() === '1'
+/** Anthropic's server-side web search for the tutor: on whenever a Claude key is set, off with EDO_TUTOR_WEB_SEARCH=0 (it bills per search on top of tokens). */
+export function tutorWebSearch(aiOn: boolean): boolean {
+  return webSearchEnabled(process.env.EDO_TUTOR_WEB_SEARCH, aiOn)
 }
 
-export function aiEnabled(): boolean {
-  return claudeSetup() !== null
+export async function aiEnabled(user: { id: string; owner: boolean }): Promise<boolean> {
+  return (await claudeSetup(user)) !== null
 }
 
-export function requireClaude() {
-  const s = claudeSetup()
+export async function requireClaude(user: { id: string; owner: boolean }) {
+  const s = await claudeSetup(user)
   if (!s) throw createError({ statusCode: 503, statusMessage: 'ai not configured', data: { code: 'ai_not_configured' } })
   return s
 }
@@ -82,8 +83,8 @@ export function openPractice(userId: string, token: string): Question | null {
 }
 
 /** For answer grading: the Claude setup when configured and under the limit, else null (callers fall back to self-grading). */
-export function graderFor(userId: string): { client: ClaudeClient; model: string } | null {
-  const s = claudeSetup()
+export async function graderFor(user: { id: string; owner: boolean }): Promise<{ client: ClaudeClient; model: string } | null> {
+  const s = await claudeSetup(user)
   if (!s) return null
-  return (aiLimiter(userId).ok) ? s : null
+  return (aiLimiter(user.id).ok) ? s : null
 }

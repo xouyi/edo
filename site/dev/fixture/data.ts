@@ -221,5 +221,10 @@ export function buildFixture(): FixtureStore {
       },
     },
   )
+  // EDO_FIXTURE_EMPTY=1: a brand-new account (no project, lesson, review) for looking at the empty states. The API key stays.
+  if (process.env.EDO_FIXTURE_EMPTY === '1') {
+    for (const t of ['projects', 'lessons', 'lesson_versions', 'progress', 'feedback', 'quiz_cards', 'quiz_reviews', 'chat_messages']) db.rows(t).length = 0
+    files.clear()
+  }
   return { db, files }
 }

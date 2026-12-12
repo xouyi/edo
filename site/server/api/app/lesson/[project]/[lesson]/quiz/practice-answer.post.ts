@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   await loadLesson(event, user)
   const question = openPractice(user.id, body.practiceId)
   if (!question) throw createError({ statusCode: 410, statusMessage: 'practice question expired' })
-  const ev = await evaluateAnswer(question, body.answer, body.selfGrade, graderFor(user.id))
+  const ev = await evaluateAnswer(question, body.answer, body.selfGrade, await graderFor(user))
   if (ev.status === 'invalid') throw createError({ statusCode: 400, statusMessage: 'invalid answer' })
   const reveal = revealOf(question)
   if (ev.status === 'self_grade') return { selfGrade: true, ...reveal }

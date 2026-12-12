@@ -33,6 +33,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // Private (server only). Never add secrets to `public`.
     edoAllowedEmails: '',
+    edoSignup: '',
     anthropicApiKey: '',
     edoClaudeModel: '',
     edoSecret: '',

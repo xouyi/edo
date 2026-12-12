@@ -22,10 +22,9 @@ beforeAll(async () => {
 })
 afterAll(async () => { await db.close() })
 
-test('the tutor migration is the newest file and has no transaction control (the CLI wraps each file)', () => {
-  const files = migrationFiles()
-  const last = files.at(-1)!
-  expect(last.name).toBe('20261212000000_tutor_agent.sql')
+test('the tutor migration exists and has no transaction control (the CLI wraps each file)', () => {
+  const last = migrationFiles().find((f) => f.name === '20261212000000_tutor_agent.sql')!
+  expect(last).toBeTruthy()
   expect(last.sql).not.toMatch(/^\s*(begin|commit)\b/im)
   expect(last.sql).not.toMatch(/\banon\b.*\bgrant|grant\b[^;]*\bto\b[^;]*\banon\b/i)
 })

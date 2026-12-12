@@ -158,10 +158,9 @@ edo status
 
 ## Accounts
 
-> **Status: being added.** The multi-user mode below is under construction on the `site/` side. Today only the closed mode exists.
-> Check `site/.env.example` for `EDO_SIGNUP` and `site/README.md` before relying on the open mode.
+> The exact steps for opening sign-ups (Supabase e-mail templates, SMTP, Site URL) are in [`site/README.md`](../site/README.md), "Accounts and sign-up".
 
-- **Closed (`EDO_SIGNUP=closed`, the default, and the only mode today).** Only e-mail addresses in `EDO_ALLOWED_EMAILS` can use the
+- **Closed (`EDO_SIGNUP=closed`, the default).** Only e-mail addresses in `EDO_ALLOWED_EMAILS` can use the
   site, and there is no sign-up page. You create each login with `edo site user add`. Claude features use the server's `ANTHROPIC_API_KEY`.
 - **Open (`EDO_SIGNUP=open`).** Anyone can create an account at `/signup`; e-mail confirmation is required. This needs SMTP and the
   site's URLs configured in Supabase: Authentication > Emails > SMTP Settings (Supabase's built-in mailer is for testing only and

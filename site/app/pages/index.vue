@@ -61,7 +61,7 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-5xl flex-col gap-7 md:gap-8">
+  <div class="mx-auto flex max-w-5xl flex-col gap-7 md:gap-8 2xl:max-w-[88rem]">
     <PageHeader :eyebrow="today" title="Today" />
 
     <template v-if="status === 'pending'">
@@ -86,9 +86,9 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
         description="When your coding agent writes a lesson into .edo/, edo push uploads it here."
       />
 
-      <div v-else class="grid grid-cols-1 gap-x-12 gap-y-7 md:gap-y-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
+      <div v-else class="grid grid-cols-1 gap-x-12 gap-y-7 md:gap-y-8 lg:grid-cols-[minmax(0,1fr)_16rem] 2xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_17rem] 2xl:gap-x-14">
         <!-- Continue: the one thing to do next. -->
-        <section v-if="hero" aria-labelledby="hero-h" class="lg:col-start-1">
+        <section v-if="hero" aria-labelledby="hero-h" class="lg:col-start-1 2xl:row-start-1">
           <ElfCard class="relative gap-0 py-0 transition-colors hover:border-primary/50">
             <div class="flex flex-col gap-4 p-5 md:gap-5 md:p-7">
               <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">{{ resuming ? 'Continue reading' : 'Start next' }} · {{ hero.project.title }}</p>
@@ -116,7 +116,7 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
         </section>
 
         <!-- Goal and streak: a strip on phones and tablets, a quiet column beside the lesson on large screens. -->
-        <section aria-label="Your day" class="lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1 lg:row-span-4 lg:self-start lg:border-l lg:pl-8">
+        <section aria-label="Your day" class="lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1 lg:row-span-4 lg:self-start lg:border-l lg:pl-8 2xl:col-start-3">
           <div v-if="!stats" class="flex items-center gap-5 lg:flex-col lg:items-start">
             <ElfSkeleton class="size-20 shrink-0 rounded-full lg:size-24" />
             <div class="flex w-full flex-1 flex-col gap-2.5"><ElfSkeleton class="h-5 w-3/4" /><ElfSkeleton class="h-4 w-1/2" /><ElfSkeleton class="h-5 w-full" /></div>
@@ -158,7 +158,7 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
         </section>
 
         <!-- Review -->
-        <section aria-labelledby="review-h" class="lg:col-start-1">
+        <section aria-labelledby="review-h" class="lg:col-start-1 2xl:row-start-2">
           <div v-if="reviewDue" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl bg-muted/60 px-4 py-3 md:px-5">
             <div class="flex min-w-0 items-center gap-3">
               <RotateCcw class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -175,7 +175,7 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
           </p>
         </section>
 
-        <section v-if="rest.length" aria-labelledby="queue-h" class="flex flex-col gap-1 lg:col-start-1">
+        <section v-if="rest.length" aria-labelledby="queue-h" class="flex flex-col gap-1 lg:col-start-1 2xl:col-start-2 2xl:row-span-2 2xl:row-start-1">
           <h2 id="queue-h" class="text-lg font-semibold">Up next</h2>
           <ul class="stagger flex flex-col">
             <LessonRow
@@ -200,7 +200,7 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-
         </section>
         <p v-else-if="!hero" class="text-sm text-muted-foreground lg:col-start-1">Nothing left to read. Ask your agent for new lessons.</p>
 
-        <section v-if="data.updated.length" aria-labelledby="upd-h" class="flex flex-col gap-1 lg:col-start-1">
+        <section v-if="data.updated.length" aria-labelledby="upd-h" class="flex flex-col gap-1 lg:col-start-1 2xl:col-start-2 2xl:row-start-3">
           <div>
             <h2 id="upd-h" class="text-lg font-semibold">Updated</h2>
             <p class="text-sm text-muted-foreground">Lessons you finished have a new version.</p>
