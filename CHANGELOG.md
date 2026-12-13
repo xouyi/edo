@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Site: Terms and Privacy pages with real baseline text, naming the operator from `EDO_OPERATOR_NAME` / `EDO_CONTACT_EMAIL`;
+  Vercel functions pinned to a region (`site/vercel.json`, default `dub1`).
+
 ## 0.1.1 - 2026-12-13
 
 - First release published by the GitHub workflow (npm trusted publishing). No change to the CLI's behaviour.

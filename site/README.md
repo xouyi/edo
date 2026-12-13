@@ -17,7 +17,7 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Closed single-o
    (Opening it later: see "Accounts and sign-up".)
 5. **Import the repo in Vercel**: Add New -> Project -> the GitHub repo, **Root Directory `site`**. Keep "Include source
    files outside of the Root Directory in the Build Step" enabled (the default): `@edo/format` is installed from
-   `../packages/format`. Framework (Nuxt) and the Bun install are detected from `bun.lock`; `vercel.json` only pins
+   `../packages/format`. Framework (Nuxt) and the Bun install are detected from `bun.lock`; `vercel.json` pins the function region (`dub1`, Dublin: **change `regions` to the Vercel region nearest your Supabase project**, every page waits on the database) and
    `bun install --frozen-lockfile`.
 6. **Set the environment variables** (Production, and Preview if you use it) before the first deploy:
 
@@ -28,6 +28,7 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Closed single-o
    | `EDO_ALLOWED_EMAILS` | comma-separated allow-list; every route rejects other sessions, an empty list lets nobody in |
    | `EDO_SIGNUP` | optional, `closed` (default) or `open`: see "Accounts and sign-up". Read at runtime |
    | `RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET` | optional, server only: account e-mails through Resend, see "E-mail with Resend". `EDO_SITE_URL` (optional) fixes the address used in the links |
+   | `EDO_OPERATOR_NAME`, `EDO_CONTACT_EMAIL` | who runs this site and how to reach them; shown on `/terms` and `/privacy`. Set both on an open site |
    | `EDO_TURNSTILE_SITE_KEY` | optional, the PUBLIC Cloudflare Turnstile site key; shows the bot check on the auth forms. See "Bot check" before setting it up |
    | `EDO_QUOTA_STORAGE_MB` | optional, stored data per non-owner account in MB (default 500). See "Quotas" |
    | `EDO_TRUST_PROXY` | not on Vercel. `1` only when you host behind your own reverse proxy that sets `X-Forwarded-For` (rate limits then count the visitor, not the proxy) |
@@ -113,8 +114,10 @@ Every Claude call picks the key per user (`server/utils/claude.ts`, `server/util
    below before inviting anyone.
 4. **Abuse protection**: Authentication -> Rate Limits shows the limits Supabase enforces (e-mails per hour, sign-ups and sign-ins per IP);
    check them against your expected traffic. Add the bot check: see "Bot check (Cloudflare Turnstile)" below.
-5. **Terms and Privacy**: replace the placeholder text in `app/pages/terms.vue` and `app/pages/privacy.vue` (they carry a visible notice
-   that they are placeholders; remove it when the text is real). Have the final text reviewed by someone qualified.
+5. **Terms and Privacy**: `/terms` and `/privacy` carry a plain baseline text that matches what the software does (what is stored, which
+   services receive data, limits, deletion). Set `EDO_OPERATOR_NAME` and `EDO_CONTACT_EMAIL` so they name you; read both pages and edit
+   `app/pages/terms.vue` / `app/pages/privacy.vue` where your deployment differs (other providers, age limit, governing law). It is not
+   legal advice: have it reviewed if you run the site for more than friends.
 6. **Environment**: set `EDO_SIGNUP=open`, keep `EDO_ALLOWED_EMAILS` (now the owners), make sure `EDO_SECRET` is set, redeploy.
 7. **Check**: sign up with a spare address, open the e-mail, confirm; sign out; "Forgot password?"; add a (test) Claude key in Settings. Check
    `/signup`, `/login`, `/welcome` render the sign-up links and `/api/app/me` still answers 401 without a session.

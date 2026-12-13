@@ -35,6 +35,8 @@ export default defineNuxtConfig({
     edoAllowedEmails: '',
     edoSignup: '',
     edoTurnstileSiteKey: '',
+    edoOperatorName: '',
+    edoContactEmail: '',
     anthropicApiKey: '',
     edoClaudeModel: '',
     edoSecret: '',

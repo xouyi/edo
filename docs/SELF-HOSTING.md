@@ -75,6 +75,7 @@ Every variable:
 | `EDO_CLAUDE_MODEL` | optional | Claude model id | `claude-sonnet-5-5` (default) |
 | `EDO_TUTOR_WEB_SEARCH` | optional | The tutor's web search and video finding are on whenever a Claude key is set (billed per search). `0` turns them off | `0` |
 | `RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET` | for account e-mails | Confirmation and password-reset e-mails through [Resend](https://resend.com). Only needed when other people sign up, or to use "Forgot password?" | see [Accounts](#accounts) |
+| `EDO_OPERATOR_NAME`, `EDO_CONTACT_EMAIL` | for an open site | Who runs the site and a contact address, shown on `/terms` and `/privacy` | `Jane Doe`, `hello@example.com` |
 | `EDO_TURNSTILE_SITE_KEY` | for an open site | Public Cloudflare Turnstile site key: bot check on the auth forms. Set it before enabling CAPTCHA in Supabase | see [Accounts](#accounts) |
 | `EDO_QUOTA_STORAGE_MB` | optional | Stored data per non-owner account, in MB | `500` (default) |
 | `EDO_TRUST_PROXY` | only behind your own reverse proxy | `1` makes the rate limits use the visitor's address from `X-Forwarded-For`. Leave unset on Vercel and when there is no proxy | `1` |
@@ -136,7 +137,9 @@ Sign in, open **Settings**, and create an API key (shown once).
 
 1. Vercel > Add New > Project > import your GitHub copy of the repository.
 2. **Root Directory: `site`**. Keep "Include source files outside of the Root Directory in the Build Step" on (the default): the
-   site installs `@edo/format` from `../packages/format`. Framework and Bun are detected; `site/vercel.json` pins
+   site installs `@edo/format` from `../packages/format`. Framework and Bun are detected; `site/vercel.json` sets the region the server functions run in (`"regions": ["dub1"]`, Dublin). **Change it to the Vercel region nearest
+   your Supabase project** (for example `fra1` Frankfurt, `iad1` US East, `sin1` Singapore) and commit: every page waits on the database, so a far-away
+   region makes the whole site slow. It also pins
    `bun install --frozen-lockfile`.
 3. Environment Variables (Production, and Preview if you use it): every row of the table in step 3 except `EDO_DATABASE_URL`.
    Set them **before** the first deploy. `SUPABASE_URL` and `SUPABASE_KEY` are baked in at build time: redeploy after changing them.
@@ -171,7 +174,7 @@ edo status
   hook (Authentication > Hooks) with the URL `https://<your site>/api/public/auth/email-hook`. Also set Authentication > URL
   Configuration > Site URL to your deployed address. Turn
   "Allow new users to sign up" **on** in Supabase for this mode (step 5 applies to the closed mode). A password-reset flow exists.
-  `/terms` and `/privacy` are placeholder pages: as the host you must write them before inviting anyone.
+  `/terms` and `/privacy` have a plain baseline text; set `EDO_OPERATOR_NAME` and `EDO_CONTACT_EMAIL` so they name you, and read them before inviting anyone.
 - **Bot check, quotas, deleting accounts.** An open site should have the Cloudflare Turnstile check (`EDO_TURNSTILE_SITE_KEY`, then
   CAPTCHA protection in Supabase, in that order). Accounts that are not owners have limits (20 projects, 300 lessons, 500 MB, ...), shown
   in Settings > Usage. Users delete their own account in Settings. Details for all three: [`site/README.md`](../site/README.md).

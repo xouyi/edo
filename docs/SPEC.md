@@ -206,7 +206,7 @@ The server:
 - E-mail confirmation is required. Links in the e-mails go to `/auth/confirm`, which verifies the
   token on the server (`verifyOtp`, token-hash flow) and sets the session. Password reset: `/forgot` (always
   the same answer), `/reset`; change password and "sign out everywhere" are in Settings. Passwords have a
-  minimum of 12 characters. `/terms` and `/privacy` are placeholders the operator must write.
+  minimum of 12 characters. `/terms` and `/privacy` carry a baseline text and name the operator from `EDO_OPERATOR_NAME` / `EDO_CONTACT_EMAIL`.
 - Claude costs: every account brings its own Claude API key (Settings -> AI). The key is checked with a free
   call, encrypted with AES-256-GCM under a key derived from `EDO_SECRET` with the user id as associated data,
   and stored in `edo.user_ai_keys`. The browser can read only the last four characters and the date; the

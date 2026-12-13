@@ -1,5 +1,5 @@
 import { currentSignupMode } from '../utils/session'
-// Fail-closed gate in front of every route. Public: the landing page, the auth pages, the guide and the placeholder legal
+// Fail-closed gate in front of every route. Public: the landing page, the auth pages, the guide and the legal
 // pages (static text, no data), and static build assets. `/signup` is public only when EDO_SIGNUP=open; otherwise it does
 // not exist (404) and never reaches the page renderer.
 // Signed-in visitors have no use for these (`/reset` and `/auth/*` are left out on purpose: they run with a fresh session).
