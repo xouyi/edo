@@ -8,6 +8,18 @@ folder. `edo push` sends them to a private site that you host. There you spend a
 watching the linked videos, answering quizzes with spaced repetition, and asking a Claude tutor about the lesson in front
 of you. Whatever you mark as unclear goes back to the agent, which rewrites the lesson.
 
+![Today: the lesson to continue, the review queue and the daily goal](docs/images/today.png)
+
+| A lesson, written by your agent about your own code | The tutor answers from the lesson, your other lessons and the web |
+| --- | --- |
+| ![A lesson page with its outline, a diagram and code](docs/images/lesson.png) | ![The Ask tab beside the lesson](docs/images/ask.png) |
+
+| Review with spaced repetition | Made for the phone | | |
+| --- | --- | --- | --- |
+| ![A review question with four choices](docs/images/review.png) | <img src="docs/images/phone-today.png" width="220" alt="Today on a phone"> | <img src="docs/images/phone-lesson.png" width="220" alt="A lesson on a phone"> | <img src="docs/images/phone-review.png" width="220" alt="Review on a phone"> |
+
+The screenshots show the sample data of the site's fixture mode.
+
 edo is self-hosted: you run the site yourself, on your own Supabase project, so your lessons and notes stay yours. By default
 it is a closed, single-owner site; see [Accounts](#accounts).
 
