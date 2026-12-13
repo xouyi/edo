@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useSignupOpen } from '~/composables/useSignupOpen'
+import { CAPTCHA_FAILED_MESSAGE, isCaptchaError } from '~~/shared/utils/captcha'
 definePageMeta({ layout: 'public' })
 useHead({ title: 'Sign in · edo', meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
 
@@ -16,6 +17,10 @@ const error = ref('')
 const unconfirmed = ref(false)
 const resent = ref('')
 const resending = ref(false)
+const siteKey = useTurnstileSiteKey()
+const captchaToken = ref('')
+const captcha = ref<{ reset: () => void }>()
+const needCheck = computed(() => Boolean(siteKey.value) && !captchaToken.value)
 
 // Sent here by the server or the API guard: the account is not allowed to use this site.
 //   denied=1            closed mode: the address is not on the invitation list (or, in open mode, the account was removed)
@@ -42,11 +47,13 @@ async function submit() {
   unconfirmed.value = false
   busy.value = true
   try {
-    const { error: e } = await supabase.auth.signInWithPassword({ email: email.value.trim(), password: password.value })
+    const { error: e } = await supabase.auth.signInWithPassword({ email: email.value.trim(), password: password.value, options: { captchaToken: captchaToken.value || undefined } })
     if (e) {
       if ((e as { code?: string }).code === 'email_not_confirmed') {
         unconfirmed.value = true
         error.value = MSG_CONFIRM
+      } else if (isCaptchaError(e as { code?: string })) {
+        error.value = CAPTCHA_FAILED_MESSAGE
       } else {
         error.value = 'Wrong email or password.'
       }
@@ -65,6 +72,7 @@ async function submit() {
     await navigateTo('/', { replace: true })
   } finally {
     busy.value = false
+    captcha.value?.reset() // a token works once
   }
 }
 
@@ -72,12 +80,13 @@ async function resend() {
   resent.value = ''
   resending.value = true
   try {
-    await $fetch('/api/public/auth/resend', { method: 'POST', body: { email: email.value.trim() } })
+    await $fetch('/api/public/auth/resend', { method: 'POST', body: { email: email.value.trim(), captchaToken: captchaToken.value || undefined } })
     resent.value = 'If that address is waiting for confirmation, a new link is on its way.'
   } catch (e) {
     error.value = errorMessage(e, 'Could not send the e-mail. Try again in a moment.')
   } finally {
     resending.value = false
+    captcha.value?.reset()
   }
 }
 </script>
@@ -99,14 +108,15 @@ async function resend() {
             <AuthPasswordField v-model="password" autocomplete="current-password" />
             <NuxtLink to="/forgot" class="-mr-2 inline-flex min-h-11 items-center self-end rounded-md px-2 text-sm text-primary underline underline-offset-4">Forgot password?</NuxtLink>
           </div>
+          <TurnstileWidget ref="captcha" v-model="captchaToken" />
           <p v-if="error" role="alert" class="text-sm text-destructive-text">{{ error }}</p>
           <div v-if="unconfirmed && signupOpen && email" class="flex flex-col items-start gap-1">
-            <ElfButton type="button" variant="outline" class="min-h-11" :loading="resending" @click="resend">Send the link again</ElfButton>
+            <ElfButton type="button" variant="outline" class="min-h-11" :loading="resending" :disabled="needCheck" @click="resend">Send the link again</ElfButton>
             <p v-if="resent" role="status" class="text-sm text-muted-foreground">{{ resent }}</p>
           </div>
         </ElfCardContent>
         <ElfCardFooter class="mt-4">
-          <ElfButton type="submit" size="lg" class="h-11 w-full" :loading="busy" :disabled="!email || !password">Sign in</ElfButton>
+          <ElfButton type="submit" size="lg" class="h-11 w-full" :loading="busy" :disabled="!email || !password || needCheck">Sign in</ElfButton>
         </ElfCardFooter>
       </form>
     </ElfCard>

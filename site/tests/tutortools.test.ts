@@ -34,7 +34,7 @@ function ctx(over: Partial<ToolContext> = {}) {
     content: [{ type: 'text', text: JSON.stringify({ questions: [{ type: 'single', prompt: 'P?', options: ['a', 'b', 'c'], answer_indexes: [1], answer_text: '', explanation: 'because' }] }) }],
   }))
   const c: ToolContext = {
-    db: s.db, userId: A, lessonId: s.current.id, version: 1, context: lessonCtx,
+    db: s.db, userId: A, owner: true, lessonId: s.current.id, version: 1, context: lessonCtx,
     claude: { client: { messages: { create } } as never, model: 'm' },
     seal: (q) => { sealed.push(q); return 'SEALED-TOKEN' },
     ...over,

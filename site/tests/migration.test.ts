@@ -170,7 +170,7 @@ describe('schema edo: privileges', () => {
     await applyMigrations(empty)
     const done = await empty.query<any>('select name from edo.schema_migrations order by name')
     expect(done.rows.map((r) => r.name)).toEqual(migrationFiles().map((f) => f.name))
-    expect(migrationFiles()).toHaveLength(5)
+    expect(migrationFiles()).toHaveLength(6)
     // nothing landed outside edo (storage bucket and policy aside)
     const strays = await empty.query<any>(
       `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -178,7 +178,7 @@ describe('schema edo: privileges', () => {
     expect(strays.rows).toEqual([])
     const fns = await empty.query<any>(
       `select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'edo'`)
-    expect(fns.rows.map((f) => f.proname).sort()).toEqual(['edo_push_version', 'edo_schedule_cards_on_done'])
+    expect(fns.rows.map((f) => f.proname).sort()).toEqual(['edo_account_bytes', 'edo_push_quota', 'edo_push_version', 'edo_schedule_cards_on_done', 'edo_usage'])
     for (const f of fns.rows) expect(f.proconfig).toContain('search_path=edo, pg_temp')
   })
 

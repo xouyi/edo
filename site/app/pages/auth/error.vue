@@ -13,16 +13,20 @@ const email = ref('')
 const busy = ref(false)
 const sent = ref(false)
 const error = ref('')
+const siteKey = useTurnstileSiteKey()
+const captchaToken = ref('')
+const captcha = ref<{ reset: () => void }>()
 async function resend() {
   error.value = ''
   busy.value = true
   try {
-    await $fetch('/api/public/auth/resend', { method: 'POST', body: { email: email.value.trim() } })
+    await $fetch('/api/public/auth/resend', { method: 'POST', body: { email: email.value.trim(), captchaToken: captchaToken.value || undefined } })
     sent.value = true
   } catch (e) {
     error.value = errorMessage(e, 'Could not send the e-mail. Try again in a moment.')
   } finally {
     busy.value = false
+    captcha.value?.reset() // a token works once
   }
 }
 </script>
@@ -47,8 +51,9 @@ async function resend() {
               <ElfInput v-model="email" type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" class="h-11" />
             </ElfFieldControl>
           </ElfField>
+          <TurnstileWidget ref="captcha" v-model="captchaToken" />
           <p v-if="error" role="alert" class="text-sm text-destructive-text">{{ error }}</p>
-          <ElfButton type="submit" size="lg" class="h-11 w-full" :loading="busy" :disabled="normalizeEmail(email) === null">Send a new confirmation link</ElfButton>
+          <ElfButton type="submit" size="lg" class="h-11 w-full" :loading="busy" :disabled="normalizeEmail(email) === null || (Boolean(siteKey) && !captchaToken)">Send a new confirmation link</ElfButton>
         </form>
         <p v-if="sent" role="status" class="text-sm">If that address is waiting for confirmation, a new link is on its way.</p>
       </ElfCardContent>

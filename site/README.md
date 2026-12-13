@@ -28,6 +28,8 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Closed single-o
    | `EDO_ALLOWED_EMAILS` | comma-separated allow-list; every route rejects other sessions, an empty list lets nobody in |
    | `EDO_SIGNUP` | optional, `closed` (default) or `open`: see "Accounts and sign-up". Read at runtime |
    | `RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET` | optional, server only: account e-mails through Resend, see "E-mail with Resend". `EDO_SITE_URL` (optional) fixes the address used in the links |
+   | `EDO_TURNSTILE_SITE_KEY` | optional, the PUBLIC Cloudflare Turnstile site key; shows the bot check on the auth forms. See "Bot check" before setting it up |
+   | `EDO_QUOTA_STORAGE_MB` | optional, stored data per non-owner account in MB (default 500). See "Quotas" |
    | `EDO_TRUST_PROXY` | not on Vercel. `1` only when you host behind your own reverse proxy that sets `X-Forwarded-For` (rate limits then count the visitor, not the proxy) |
    | `EDO_SECRET` | at least 32 random characters (`openssl rand -base64 32`). Seals practice questions into tokens; without it practice questions return a clear 503 |
    | `ANTHROPIC_API_KEY` | optional, server only. Open-answer grading, tutor, practice questions, refresher. Unset = AI features show a notice |
@@ -99,8 +101,8 @@ Every Claude call picks the key per user (`server/utils/claude.ts`, `server/util
 
 ### Opening sign-ups later: checklist
 
-1. **Database**: `EDO_DATABASE_URL=<connection string> edo site setup` applies `20261213000000_accounts.sql` (the key table, and tighter row-level
-   security so a row can only reference the user's own lessons). Safe to run on a live site.
+1. **Database**: `EDO_DATABASE_URL=<connection string> edo site setup` applies every migration the database does not have yet. Run it
+   before deploying new site code: pushes call the database function `edo_push_quota`. Safe to run on a live site.
 2. **Supabase dashboard -> Authentication**
    - *Sign In / Providers*: turn **Allow new users to sign up** on; keep **Confirm email** on (the site also refuses unconfirmed accounts). Set
      **minimum password length to 12** (and, if you like, leaked-password protection and required character types).
@@ -110,10 +112,7 @@ Every Claude call picks the key per user (`server/utils/claude.ts`, `server/util
 3. **E-mail**: Supabase's built-in sender is for testing only (a handful of e-mails per hour, no guarantees). Follow "E-mail with Resend"
    below before inviting anyone.
 4. **Abuse protection**: Authentication -> Rate Limits shows the limits Supabase enforces (e-mails per hour, sign-ups and sign-ins per IP);
-   check them against your expected traffic. Enable **CAPTCHA protection** (Turnstile or hCaptcha) under Authentication -> Attack Protection
-   for a public site. The sign-up form does not have a CAPTCHA widget yet: Supabase rejects sign-ups without a token once it is on, so adding
-   it means adding the widget to `app/pages/signup.vue` and passing `options.captchaToken` in `server/api/public/auth/signup.post.ts` (and
-   in resend/recover) first. Until then rely on the rate limits and leave CAPTCHA off.
+   check them against your expected traffic. Add the bot check: see "Bot check (Cloudflare Turnstile)" below.
 5. **Terms and Privacy**: replace the placeholder text in `app/pages/terms.vue` and `app/pages/privacy.vue` (they carry a visible notice
    that they are placeholders; remove it when the text is real). Have the final text reviewed by someone qualified.
 6. **Environment**: set `EDO_SIGNUP=open`, keep `EDO_ALLOWED_EMAILS` (now the owners), make sure `EDO_SECRET` is set, redeploy.
@@ -168,8 +167,44 @@ server-side sessions:
 To go back to a closed site: unset `EDO_SIGNUP` (or `closed`) and redeploy. Existing accounts stay in Supabase but can no longer sign in
 unless they are on the list; switch **Allow new users to sign up** off in the dashboard again.
 
-Not built, on purpose: per-account usage quotas (storage, lessons, requests), account deletion and data export. See the risks in
-`docs/SPEC.md` -> Accounts.
+### Bot check (Cloudflare Turnstile)
+
+The site shows the check and carries its token; **Supabase verifies it**. The order matters, or everyone is locked out:
+
+1. **Cloudflare dashboard -> Turnstile -> Add widget**: add the site's hostname (and `localhost` if you test locally), mode Managed. Copy
+   the **Site Key** and the **Secret Key**.
+2. Set `EDO_TURNSTILE_SITE_KEY` to the Site Key (the public one) and redeploy. It is read at runtime, no rebuild. Open `/login`: the check
+   must be visible.
+3. **Only then**, in the Supabase dashboard: Authentication -> Attack Protection -> enable **CAPTCHA protection**, provider Turnstile, paste the
+   Secret Key, save. The secret lives only there.
+
+With the variable set, the check appears on login, sign-up, forgot password, "send a new confirmation link", Settings -> change password and
+Settings -> Delete account (every place that makes Supabase check a password or send an e-mail). Unset = no check anywhere. If CAPTCHA is on in
+Supabase while the variable is unset or wrong, Supabase refuses every sign-in, sign-up, recovery and resend: switch CAPTCHA off in Supabase
+to get back in. `edo site user add`, `edo login` and `edo push` are not affected (service key and API keys, no password sign-in).
+
+### Quotas
+
+Each account that is not an owner has limits: 20 projects, 300 lessons, 100 versions per lesson, 500 MB of stored data (lesson files and
+text, chat messages and chat images; override with `EDO_QUOTA_STORAGE_MB`), 10 active API keys, 200 open feedback items and 2000 chat
+messages per lesson. The numbers are constants in `server/utils/quota.ts`; there are no per-user overrides. A push over a limit is refused
+with HTTP 413 `quota_exceeded` and a message with the limit and the current use, which `edo push` prints. Owners (`EDO_ALLOWED_EMAILS`) have no
+limits. Settings -> Usage shows the numbers.
+
+Pushes are checked before any file is uploaded and again inside the database under a per-account lock (`edo_push_quota`), so parallel
+pushes cannot both take the last slot. Counts for keys, feedback and chat messages are checked by the server routes only: someone who
+talks to the Data API directly can exceed those counts, but every row they can write has a length limit in the database.
+
+### Deleting an account
+
+The user does it in Settings -> Delete account (the password is asked again). `DELETE /api/app/account` checks the password, deletes
+everything the account stored in the `edo-assets` bucket under `<user id>/`, then deletes the auth user; every table in `edo` cascades from
+`auth.users`, so lessons, progress, chats, API keys and the stored Claude key go with it. If the Storage cleanup fails nothing is deleted
+and the request can be repeated. Five attempts per 15 minutes per account. Lessons stay in the user's own `.edo/` folders. The account
+lookup cache is per server instance (60 s), so on a multi-instance host a deleted account can look alive on another instance for up to a
+minute; its data is already gone.
+
+Not built: data export.
 
 ## The tutor (Ask)
 

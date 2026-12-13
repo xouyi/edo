@@ -76,6 +76,8 @@ Every variable:
 | `EDO_CLAUDE_MODEL` | optional | Claude model id | `claude-sonnet-5-5` (default) |
 | `EDO_TUTOR_WEB_SEARCH` | optional | The tutor's web search and video finding are on whenever a Claude key is set (billed per search). `0` turns them off | `0` |
 | `RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET` | for account e-mails | Confirmation and password-reset e-mails through [Resend](https://resend.com). Only needed when other people sign up, or to use "Forgot password?" | see [Accounts](#accounts) |
+| `EDO_TURNSTILE_SITE_KEY` | for an open site | Public Cloudflare Turnstile site key: bot check on the auth forms. Set it before enabling CAPTCHA in Supabase | see [Accounts](#accounts) |
+| `EDO_QUOTA_STORAGE_MB` | optional | Stored data per non-owner account, in MB | `500` (default) |
 | `EDO_TRUST_PROXY` | only behind your own reverse proxy | `1` makes the rate limits use the visitor's address from `X-Forwarded-For`. Leave unset on Vercel and when there is no proxy | `1` |
 | `EDO_SITE_URL` | optional | Public address of the site, used for the links in account e-mails. Unset: the address Supabase called the hook on | `https://edo.example.com` |
 | `EDO_DATABASE_URL` | for `edo site setup` / `check` only | Postgres connection string. Used by the CLI, **not** by the site; do not set it on Vercel | see step 2 |
@@ -171,6 +173,9 @@ edo status
   Configuration > Site URL to your deployed address. Turn
   "Allow new users to sign up" **on** in Supabase for this mode (step 5 applies to the closed mode). A password-reset flow exists.
   `/terms` and `/privacy` are placeholder pages: as the host you must write them before inviting anyone.
+- **Bot check, quotas, deleting accounts.** An open site should have the Cloudflare Turnstile check (`EDO_TURNSTILE_SITE_KEY`, then
+  CAPTCHA protection in Supabase, in that order). Accounts that are not owners have limits (20 projects, 300 lessons, 500 MB, ...), shown
+  in Settings > Usage. Users delete their own account in Settings. Details for all three: [`site/README.md`](../site/README.md).
 - **Who pays for Claude.** `ANTHROPIC_API_KEY` on the server is used only for the owner e-mails in `EDO_ALLOWED_EMAILS`. Every other
   user adds their own Claude API key in Settings; it is stored encrypted with `EDO_SECRET`, so keep that stable and secret.
 

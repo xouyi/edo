@@ -126,6 +126,8 @@ async function revoke() {
 
     <SettingsAiSection />
 
+    <SettingsUsageSection />
+
     <section class="flex flex-col gap-4" aria-labelledby="app-h">
       <h2 id="app-h" class="text-lg font-semibold">This device</h2>
       <div class="flex flex-col divide-y border-y">
@@ -141,6 +143,8 @@ async function revoke() {
         </button>
       </div>
     </section>
+
+    <SettingsDeleteAccountSection />
 
     <ElfDialog v-model:open="showKey">
       <ElfDialogContent>

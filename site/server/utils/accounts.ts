@@ -24,3 +24,8 @@ export async function accountStatus(userId: string): Promise<AccountStatus | nul
   cache.set(userId, { status, until: Date.now() + TTL_MS })
   return status
 }
+
+/** Drops the cached state of a deleted account, so it stops working at once instead of after the TTL. */
+export function forgetAccount(userId: string) {
+  cache.delete(userId)
+}

@@ -3,6 +3,7 @@ import { z } from 'zod'
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const { name } = await readJson(event, z.object({ name: z.string().trim().min(1).max(80) }))
+  await asHttp(enforceCount(user.owner, 'keys', () => user.db.from('api_keys').select('id', { count: 'exact', head: true }).eq('user_id', user.id).is('revoked_at', null)))
   const key = generateApiKey()
   const { data, error } = await user.db
     .from('api_keys')

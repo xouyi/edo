@@ -12,6 +12,7 @@ export default defineEventHandler(async (event) => {
   const id = youtubeId(body.url)
   if (!id) throw createError({ statusCode: 400, statusMessage: 'invalid body', data: { issues: ['not a YouTube video URL'] } })
   const { lesson } = await loadLesson(event, user)
+  await asHttp(enforceFeedback(user.db, user))
   const msg = await user.db.from('chat_messages').select('id, activity').eq('id', body.messageId).eq('lesson_id', lesson.id).eq('user_id', user.id).eq('role', 'assistant').maybeSingle()
   if (msg.error) throw msg.error
   if (!msg.data) throw createError({ statusCode: 404, statusMessage: 'not found' })

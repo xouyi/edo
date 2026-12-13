@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { passwordProblem } from '~~/shared/utils/password'
+import { CAPTCHA_FAILED_MESSAGE, isCaptchaError } from '~~/shared/utils/captcha'
 import { LogOut } from '@lucide/vue'
 
 // Settings -> Account: who is signed in, change password (the current password is asked again), sign out everywhere.
@@ -11,8 +12,11 @@ const next = ref('')
 const busy = ref(false)
 const error = ref('')
 const done = ref(false)
+const siteKey = useTurnstileSiteKey()
+const captchaToken = ref('')
+const captcha = ref<{ reset: () => void }>()
 const problem = computed(() => (next.value ? passwordProblem(next.value) : null))
-const canSave = computed(() => Boolean(current.value) && !passwordProblem(next.value) && next.value !== current.value)
+const canSave = computed(() => Boolean(current.value) && !passwordProblem(next.value) && next.value !== current.value && (!siteKey.value || Boolean(captchaToken.value)))
 
 async function changePassword() {
   if (!canSave.value || !props.email) return
@@ -21,9 +25,9 @@ async function changePassword() {
   busy.value = true
   try {
     // Re-authenticate first: a stolen session alone must not be enough to take the account over.
-    const re = await supabase.auth.signInWithPassword({ email: props.email, password: current.value })
+    const re = await supabase.auth.signInWithPassword({ email: props.email, password: current.value, options: { captchaToken: captchaToken.value || undefined } })
     if (re.error) {
-      error.value = (re.error as { status?: number }).status === 429 ? 'Too many attempts. Try again in a few minutes.' : 'The current password is wrong.'
+      error.value = isCaptchaError(re.error as { code?: string }) ? CAPTCHA_FAILED_MESSAGE : (re.error as { status?: number }).status === 429 ? 'Too many attempts. Try again in a few minutes.' : 'The current password is wrong.'
       return
     }
     const { error: e } = await supabase.auth.updateUser({ password: next.value })
@@ -39,6 +43,7 @@ async function changePassword() {
     toast.success('Password changed', { description: 'Other devices were signed out.' })
   } finally {
     busy.value = false
+    captcha.value?.reset() // a token works once
   }
 }
 
@@ -66,6 +71,7 @@ async function signOutEverywhere() {
       <h3 class="font-medium">Change password</h3>
       <AuthPasswordField v-model="current" label="Current password" autocomplete="current-password" />
       <AuthPasswordField v-model="next" label="New password" autocomplete="new-password" strength :invalid="Boolean(problem)" />
+      <TurnstileWidget ref="captcha" v-model="captchaToken" />
       <p v-if="error" role="alert" class="text-sm text-destructive-text">{{ error }}</p>
       <p v-if="done" role="status" class="text-sm text-muted-foreground">Password changed. Other devices were signed out.</p>
       <div><ElfButton type="submit" size="lg" class="min-h-11" :loading="busy" :disabled="!canSave">Change password</ElfButton></div>

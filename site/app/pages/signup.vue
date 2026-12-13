@@ -14,11 +14,16 @@ const busy = ref(false)
 const error = ref('')
 const exists = ref(false)
 const sent = ref(false)
+const siteKey = useTurnstileSiteKey()
+const captchaToken = ref('')
+const captcha = ref<{ reset: () => void }>()
+const resendToken = ref('')
+const resendWidget = ref<{ reset: () => void }>()
 
 const cleanEmail = computed(() => email.value.trim())
 const emailOk = computed(() => normalizeEmail(cleanEmail.value) !== null)
 const pwProblem = computed(() => (password.value ? passwordProblem(password.value) : null))
-const canSubmit = computed(() => emailOk.value && !passwordProblem(password.value) && agree.value)
+const canSubmit = computed(() => emailOk.value && !passwordProblem(password.value) && agree.value && (!siteKey.value || Boolean(captchaToken.value)))
 
 async function submit() {
   if (!canSubmit.value) return
@@ -26,7 +31,7 @@ async function submit() {
   exists.value = false
   busy.value = true
   try {
-    await $fetch('/api/public/auth/signup', { method: 'POST', body: { email: cleanEmail.value, password: password.value, agree: agree.value } })
+    await $fetch('/api/public/auth/signup', { method: 'POST', body: { email: cleanEmail.value, password: password.value, agree: agree.value, captchaToken: captchaToken.value || undefined } })
     sent.value = true
     password.value = ''
   } catch (e) {
@@ -34,6 +39,7 @@ async function submit() {
     exists.value = (e as { data?: { data?: { code?: string } } }).data?.data?.code === 'exists'
   } finally {
     busy.value = false
+    captcha.value?.reset() // a token works once
   }
 }
 
@@ -48,7 +54,7 @@ async function resend() {
   resendErr.value = ''
   resending.value = true
   try {
-    await $fetch('/api/public/auth/resend', { method: 'POST', body: { email: cleanEmail.value } })
+    await $fetch('/api/public/auth/resend', { method: 'POST', body: { email: cleanEmail.value, captchaToken: resendToken.value || undefined } })
     resendMsg.value = 'Sent again. It can take a minute to arrive.'
     cooldown.value = 60
     clearInterval(timer)
@@ -57,6 +63,7 @@ async function resend() {
     resendErr.value = errorMessage(e, 'Could not send the e-mail. Try again in a moment.')
   } finally {
     resending.value = false
+    resendWidget.value?.reset()
   }
 }
 onBeforeUnmount(() => clearInterval(timer))
@@ -87,6 +94,7 @@ function back() {
               <NuxtLink to="/privacy" target="_blank" rel="noopener" class="text-primary underline underline-offset-4" @click.stop>Privacy notice</NuxtLink>.
             </span>
           </label>
+          <TurnstileWidget ref="captcha" v-model="captchaToken" />
           <div v-if="error" role="alert" class="flex flex-col gap-1 text-sm text-destructive-text">
             <p>{{ error }}</p>
             <p v-if="exists" class="flex flex-wrap gap-x-3 text-foreground">
@@ -118,11 +126,12 @@ function back() {
           Nothing there? Look in the spam folder, and check the address. Some mail programs open links in advance, which uses them up: if
           the link says it has expired, ask for a new one.
         </p>
+        <TurnstileWidget ref="resendWidget" v-model="resendToken" />
         <p v-if="resendMsg" role="status" class="text-sm">{{ resendMsg }}</p>
         <p v-if="resendErr" role="alert" class="text-sm text-destructive-text">{{ resendErr }}</p>
       </ElfCardContent>
       <ElfCardFooter class="flex flex-col items-stretch gap-2">
-        <ElfButton type="button" variant="outline" size="lg" class="h-11 w-full" :loading="resending" :disabled="cooldown > 0" @click="resend">
+        <ElfButton type="button" variant="outline" size="lg" class="h-11 w-full" :loading="resending" :disabled="cooldown > 0 || (Boolean(siteKey) && !resendToken)" @click="resend">
           {{ cooldown > 0 ? `Send again in ${cooldown}s` : 'Send the e-mail again' }}
         </ElfButton>
         <ElfButton type="button" variant="ghost" class="min-h-11 w-full" @click="back">Use a different address</ElfButton>

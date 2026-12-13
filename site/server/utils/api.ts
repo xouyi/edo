@@ -45,6 +45,7 @@ export function defineApiHandler<T>(fn: (event: H3Event, auth: ApiAuth) => Promi
       return await fn(event, auth)
     } catch (e) {
       if (e instanceof HttpProblem) return sendProblem(event, e)
+      if (e instanceof QuotaError) return sendProblem(event, new HttpProblem(e.status, e.code, e.message))
       if (e instanceof PushError) return sendProblem(event, new HttpProblem(e.status, e.code, e.message, e.issues))
       console.error('[api/v1] unexpected error:', (e as Error)?.message)
       return sendProblem(event, new HttpProblem(500, 'internal_error', 'internal error'))
@@ -58,4 +59,6 @@ export interface ApiAuth {
   keyId: string
   keyName: string
   keyPrefix: string
+  /** The key's owner is an owner account (exempt from quotas). */
+  owner: boolean
 }

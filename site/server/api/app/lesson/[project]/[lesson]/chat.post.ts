@@ -64,6 +64,14 @@ export default defineEventHandler(async (event) => {
     current = { text: lastUser.content, quotes: lastUser.quotes ?? [], refs: lastUser.images ?? [], userMessageId: lastUser.id }
   } else {
     if (!body.message && !checked.length) throw createError({ statusCode: 400, statusMessage: 'invalid body', data: { issues: ['message or image is required'] } })
+    // Quotas before anything is stored (owners exempt): messages in this lesson, and room for the images.
+    await asHttp(enforceCount(user.owner, 'chat', () => user.db.from('chat_messages').select('id', { count: 'exact', head: true }).eq('lesson_id', lesson.id).eq('user_id', user.id)))
+    if (checked.length && !user.owner) {
+      const { data: u, error: ue } = await serviceClient().rpc('edo_usage', { p_user: user.id })
+      if (ue) throw ue
+      const used = usageFromRow(Array.isArray(u) ? u[0] : u).storageBytes
+      if (used + checked.reduce((n, i) => n + i.bytes.length, 0) > quotaLimits().storageBytes) await asHttp(Promise.reject(new QuotaError('storage', used)))
+    }
     const refs = checked.length ? await storeImages(chatWriteStorage(user), user.id, lesson.id, checked).catch((e) => {
       console.error('[chat] image upload failed:', (e as Error)?.name)
       throw createError({ statusCode: 502, statusMessage: 'could not store the image', data: { code: 'image_store_failed' } })
@@ -95,6 +103,7 @@ export default defineEventHandler(async (event) => {
   const exec = createToolExecutor({
     db: user.db,
     userId: user.id,
+    owner: user.owner,
     lessonId: lesson.id,
     version,
     context,

@@ -7,6 +7,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const body = await readJson(event, bodySchema)
   const { lesson } = await loadLesson(event, user)
+  await asHttp(enforceFeedback(user.db, user))
   const { data: rows, error } = await user.db
     .from('chat_messages')
     .select('id, role, content, quotes, created_at')

@@ -47,5 +47,5 @@ export async function authenticateApiKey(event: H3Event): Promise<ApiAuth> {
     throw new HttpProblem(403, 'forbidden', access.reason === 'unconfirmed' ? 'key owner has not confirmed their e-mail address' : 'key owner is not on the allow-list')
   }
   const email = account.email
-  return { userId: data.user_id, email, keyId: data.id, keyName: data.name, keyPrefix: data.prefix }
+  return { userId: data.user_id, email, keyId: data.id, keyName: data.name, keyPrefix: data.prefix, owner: access.owner }
 }

@@ -8,21 +8,25 @@ const email = ref('')
 const busy = ref(false)
 const error = ref('')
 const sent = ref(false)
+const siteKey = useTurnstileSiteKey()
+const captchaToken = ref('')
+const captcha = ref<{ reset: () => void }>()
 // /reset sends people here when its link no longer works.
 const expired = route.query.expired === '1'
-const emailOk = computed(() => normalizeEmail(email.value) !== null)
+const emailOk = computed(() => normalizeEmail(email.value) !== null && (!siteKey.value || Boolean(captchaToken.value)))
 
 async function submit() {
   if (!emailOk.value) return
   error.value = ''
   busy.value = true
   try {
-    await $fetch('/api/public/auth/recover', { method: 'POST', body: { email: email.value.trim() } })
+    await $fetch('/api/public/auth/recover', { method: 'POST', body: { email: email.value.trim(), captchaToken: captchaToken.value || undefined } })
     sent.value = true
   } catch (e) {
     error.value = errorMessage(e, 'Could not send the request. Try again in a moment.')
   } finally {
     busy.value = false
+    captcha.value?.reset() // a token works once
   }
 }
 </script>
@@ -41,6 +45,7 @@ async function submit() {
               <ElfInput v-model="email" type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" class="h-11" />
             </ElfFieldControl>
           </ElfField>
+          <TurnstileWidget ref="captcha" v-model="captchaToken" />
           <p v-if="error" role="alert" class="text-sm text-destructive-text">{{ error }}</p>
         </ElfCardContent>
         <ElfCardFooter class="mt-4">

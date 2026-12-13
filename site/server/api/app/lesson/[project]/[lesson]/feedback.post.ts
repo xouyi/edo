@@ -12,6 +12,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const body = await readJson(event, bodySchema)
   const { lesson } = await loadLesson(event, user)
+  await asHttp(enforceFeedback(user.db, user))
   if (body.version > lesson.version) throw createError({ statusCode: 400, statusMessage: 'unknown version' })
   const { data, error } = await user.db
     .from('feedback')

@@ -214,18 +214,26 @@ The server:
   AI features show "Add your Claude API key in Settings".
 - Row-level security: besides `user_id = auth.uid()`, rows that reference a lesson or a quiz card must
   reference the user's own.
-- Not built: per-account quotas, account deletion, data export, CAPTCHA (see `site/README.md`).
+- Quotas: accounts that are not owners are limited (projects, lessons, versions per lesson, stored bytes, active keys, open
+  feedback, chat messages per lesson); a refusal is HTTP 413 `quota_exceeded`. A push is checked inside the database under a
+  per-account lock.
+- Account deletion: Settings -> Delete account, password asked again. The account's Storage files are removed first, then the
+  auth user; every table cascades from `auth.users`.
+- Bot check: with `EDO_TURNSTILE_SITE_KEY` the auth forms show Cloudflare Turnstile and pass its token to Supabase, which
+  verifies it.
+- Not built: data export. Details for all of the above: `site/README.md`.
 
 ### Data
 
 All tables and functions live in the Postgres schema `edo`, not `public`; every Supabase client
 uses `db: { schema: 'edo' }`. `anon` has no privileges there at all. Migration files run once each,
 in name order, one transaction per file, and are never edited after being applied. `edo site setup` records them in
-`edo.schema_migrations`. The five migrations: `20261206000000_init.sql` (schema, tables, RLS, `edo_push_version`, the private
+`edo.schema_migrations`. The six migrations: `20261206000000_init.sql` (schema, tables, RLS, `edo_push_version`, the private
 `edo-assets` bucket), `20261206010000_review_scheduling.sql` (quiz cards stay unscheduled until the lesson is marked done),
 `20261212000000_tutor_agent.sql` (chat quotes, images and tool activity; chat image storage policies),
 `20261213000000_accounts.sql` (per-user Claude key storage; rows may only reference the user's own lessons and cards),
-`20261214000000_chat_images_server_only.sql` (no browser role may write to Storage; the server writes chat images).
+`20261214000000_chat_images_server_only.sql` (no browser role may write to Storage; the server writes chat images),
+`20261215000000_quotas.sql` (usage counting, the push with limits `edo_push_quota`, length limits on text the browser can write).
 
 Data model (see `supabase/migrations`): `api_keys`, `projects`, `lessons`, `lesson_versions`
 (frontmatter, body, quiz, files, content hash, version number), `progress`, `feedback`,

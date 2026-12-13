@@ -17,6 +17,16 @@ export async function readJson<T>(event: H3Event, schema: z.ZodType<T, z.ZodType
   return r.data
 }
 
+/** Turns a quota refusal into the HTTP error the browser shows (413, message in statusMessage); other errors pass through. */
+export async function asHttp<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work
+  } catch (e) {
+    if (e instanceof QuotaError) throw createError({ statusCode: e.status, statusMessage: e.message, data: { code: e.code } })
+    throw e
+  }
+}
+
 /** Loads project + lesson through the user's RLS-scoped client; 404 when either is not theirs. */
 export async function loadLesson(event: H3Event, user: SessionUser) {
   const projectSlug = appSlug(event, 'project')

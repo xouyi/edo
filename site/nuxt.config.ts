@@ -34,6 +34,7 @@ export default defineNuxtConfig({
     // Private (server only). Never add secrets to `public`.
     edoAllowedEmails: '',
     edoSignup: '',
+    edoTurnstileSiteKey: '',
     anthropicApiKey: '',
     edoClaudeModel: '',
     edoSecret: '',
@@ -69,7 +70,7 @@ export default defineNuxtConfig({
         'Referrer-Policy': 'same-origin',
         'X-Frame-Options': 'SAMEORIGIN',
         'Content-Security-Policy':
-          "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; frame-src 'self' https://www.youtube-nocookie.com; form-action 'self'",
+          "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; frame-src 'self' https://www.youtube-nocookie.com https://challenges.cloudflare.com; form-action 'self'",
       },
     },
   },

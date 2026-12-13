@@ -5,6 +5,7 @@
 import { slugSchema, type Question } from '@edo/format'
 import { z } from 'zod'
 import { generatePractice, LIMITS, type ClaudeClient, type LessonContext } from './ai'
+import { enforceFeedback, QuotaError } from './quota'
 import { publicQuestion } from './quizgrade'
 import type { ToolExecutor, ToolOutcome } from './tutor'
 import { searchVideoCandidates, verifyCandidates, verifyVideo, type VerifiedVideo } from './videos'
@@ -14,6 +15,8 @@ export interface ToolDb { from(table: string): any }
 export interface ToolContext {
   db: ToolDb
   userId: string
+  /** Owner accounts are exempt from quotas. */
+  owner: boolean
   lessonId: string
   /** Newest version number of the current lesson (feedback is recorded against it). */
   version: number
@@ -149,6 +152,12 @@ export function createToolExecutor(ctx: ToolContext): ToolExecutor {
     const q = clip(quote, 1000)
     const c = comment.replace(/\s+/g, ' ').trim().slice(0, LIMITS.noteChars)
     if (!q && !c) return fail('Empty note', 'Nothing to save: give a quote or a comment.')
+    try {
+      await enforceFeedback(ctx.db, { id: ctx.userId, owner: ctx.owner })
+    } catch (e) {
+      if (e instanceof QuotaError) return fail('Notes limit reached', `Not saved: ${e.message}. Tell the learner.`)
+      throw e
+    }
     const { data, error } = await ctx.db
       .from('feedback')
       .insert({ user_id: ctx.userId, lesson_id: ctx.lessonId, version: ctx.version, kind, quote: q || null, comment: c || null })

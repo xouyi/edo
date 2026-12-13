@@ -54,7 +54,7 @@ export default defineApiHandler(async (event, auth): Promise<PushLessonResponse>
   // Identity check: an unchanged lesson stores nothing.
   const { data: lesson, error: le } = await db
     .from('lessons')
-    .select('version, current_version_id')
+    .select('id, version, current_version_id')
     .eq('user_id', auth.userId)
     .eq('project_id', project.id)
     .eq('slug', lessonSlug)
@@ -64,6 +64,24 @@ export default defineApiHandler(async (event, auth): Promise<PushLessonResponse>
     const { data: latest, error: ve } = await db.from('lesson_versions').select('content_hash').eq('id', lesson.current_version_id).eq('user_id', auth.userId).maybeSingle()
     if (ve) throw ve
     if (latest?.content_hash === manifest.contentHash) return { created: false, version: lesson.version, url }
+  }
+
+  // Quotas, before any Storage upload. Owners are exempt. The SQL function re-checks inside the transaction (serialised per account),
+  // so two parallel pushes cannot both slip past; only the Storage objects of a refused race loser stay behind.
+  const l = quotaLimits()
+  if (!auth.owner) {
+    const { data: u, error: ue } = await db.rpc('edo_usage', { p_user: auth.userId })
+    if (ue) throw ue
+    const stored = new Set<string>()
+    if (lesson) {
+      const { data: vs, error: fe } = await db.from('lesson_versions').select('files').eq('lesson_id', lesson.id).eq('user_id', auth.userId)
+      if (fe) throw fe
+      for (const v of vs ?? []) for (const f of (v.files ?? []) as { sha256: string }[]) stored.add(f.sha256)
+    }
+    const fresh = new Map<string, number>()
+    for (const f of manifest.files) if (!stored.has(f.sha256)) fresh.set(f.sha256, f.size)
+    const incomingBytes = Buffer.byteLength(manifest.body) + Buffer.byteLength(JSON.stringify(manifest.quiz ?? '')) + [...fresh.values()].reduce((a, b) => a + b, 0)
+    checkPush(usageFromRow(Array.isArray(u) ? u[0] : u), { newLesson: !lesson, lessonVersions: lesson?.version ?? 0, incomingBytes }, l)
   }
 
   // Content-addressed upload, skipping objects that already exist for this lesson.
@@ -81,7 +99,7 @@ export default defineApiHandler(async (event, auth): Promise<PushLessonResponse>
     }
   }
 
-  const { data, error } = await db.rpc('edo_push_version', {
+  const { data, error } = await db.rpc('edo_push_quota', {
     p_user: auth.userId,
     p_project_slug: projectSlug,
     p_lesson_slug: lessonSlug,
@@ -91,8 +109,13 @@ export default defineApiHandler(async (event, auth): Promise<PushLessonResponse>
     p_quiz: manifest.quiz,
     p_files: manifest.files,
     p_change_note: manifest.changeNote ?? null,
+    p_max_lessons: auth.owner ? null : l.lessons,
+    p_max_versions: auth.owner ? null : l.versionsPerLesson,
+    p_max_bytes: auth.owner ? null : l.storageBytes,
   })
   if (error) {
+    const q = quotaFromDb(error)
+    if (q) throw q
     if (error.code === 'P0002' || /project_not_found/.test(error.message)) throw new HttpProblem(404, 'project_not_found', `unknown project "${projectSlug}"`)
     throw error
   }

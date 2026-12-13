@@ -1,5 +1,6 @@
 import { normalizeEmail, passwordProblem } from '../../../../shared/utils/password'
 import { anonClient, clientIp, isRateLimitError, limitOr429, requireOpenSignup } from '../../../utils/authpublic'
+import { captchaTokenOf, CAPTCHA_FAILED_MESSAGE, isCaptchaError } from '../../../../shared/utils/captcha'
 import { z } from 'zod'
 
 // Sign-up goes through the server (not straight from the browser) so that closed mode can refuse it, the rate limits
@@ -7,7 +8,7 @@ import { z } from 'zod'
 // the confirmation e-mail (through the Send Email hook and Resend: see README, "E-mail with Resend").
 const perIp = createRateLimiter(8, 60 * 60_000)
 const perEmail = createRateLimiter(4, 60 * 60_000)
-const body = z.object({ email: z.string(), password: z.string(), agree: z.literal(true) })
+const body = z.object({ email: z.string(), password: z.string(), agree: z.literal(true), captchaToken: z.unknown() })
 
 export default defineEventHandler(async (event) => {
   requireOpenSignup()
@@ -21,9 +22,10 @@ export default defineEventHandler(async (event) => {
   if (problem) throw createError({ statusCode: 400, statusMessage: problem, data: { code: 'weak_password' } })
   limitOr429(event, perEmail, email)
 
-  const { error } = await anonClient().auth.signUp({ email, password: parsed.data.password })
+  const { error } = await anonClient().auth.signUp({ email, password: parsed.data.password, options: { captchaToken: captchaTokenOf(parsed.data.captchaToken) } })
   if (error) {
     const e = error as { code?: string; status?: number; message?: string }
+    if (isCaptchaError(e)) throw createError({ statusCode: 400, statusMessage: CAPTCHA_FAILED_MESSAGE, data: { code: 'captcha_failed' } })
     if (isRateLimitError(e)) throw createError({ statusCode: 429, statusMessage: e.message || 'Too many e-mails were sent. Try again later.', data: { code: 'rate_limited' } })
     if (e.code === 'weak_password') throw createError({ statusCode: 400, statusMessage: e.message || 'This password is too weak.', data: { code: 'weak_password' } })
     // Only what Supabase itself reveals (with e-mail confirmation on, it answers an existing address like a new one).
