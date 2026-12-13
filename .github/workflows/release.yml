@@ -1,13 +1,14 @@
 name: Release
 
 # Pushing a tag `v<version>` publishes the CLI to npm and creates the GitHub release.
-# Needs one repository secret: NPM_TOKEN (see docs/RELEASING.md).
+# No token: npm trusts this workflow file through OIDC ("trusted publishing", set up once on npmjs.com, see docs/RELEASING.md).
 on:
   push:
     tags: ['v*']
 
 permissions:
   contents: write # create the GitHub release
+  id-token: write # the OIDC token npm exchanges for the right to publish
 
 concurrency:
   group: release
@@ -25,8 +26,11 @@ jobs:
           bun-version: 1.4.2
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - name: Current npm
+        run: npm install -g npm@latest && npm --version
       # A tag that does not match the two version files would publish the wrong number: stop before anything else.
       - name: The tag must equal the version in cli/package.json and skills/manifest.json
         run: |
@@ -42,8 +46,6 @@ jobs:
       - name: Publish to npm
         working-directory: cli
         run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Create the GitHub release
         run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
         env:
