@@ -97,12 +97,16 @@ export function createToolExecutor(ctx: ToolContext): ToolExecutor {
     if (ls.error) throw ls.error
     const projects = new Map((ps.data as { id: string; slug: string; title: string }[]).map((p) => [p.id, p]))
     const lessons = ls.data as { id: string; slug: string; project_id: string; title: string; summary: string; tags: string[]; current_version_id: string | null }[]
-    const bodies = await bodiesOf(ctx.db, ctx.userId, lessons.flatMap((l) => (l.current_version_id ? [l.current_version_id] : [])))
+    const metaScore = (l: (typeof lessons)[number]) => countHits(l.title, toks) * 5 + countHits((l.tags ?? []).join(' '), toks) * 3 + countHits(l.summary ?? '', toks) * 2
+    const byMeta = lessons.filter((l) => metaScore(l) > 0).sort((a, b) => metaScore(b) - metaScore(a))
+    // Enough metadata matches fill the result: only those need bodies (for excerpts); otherwise look for body-only matches in all.
+    const candidates = byMeta.length >= LIMITS.searchResults ? byMeta.slice(0, LIMITS.searchResults) : lessons
+    const bodies = await bodiesOf(ctx.db, ctx.userId, candidates.flatMap((l) => (l.current_version_id ? [l.current_version_id] : [])))
 
-    const scored = lessons
+    const scored = candidates
       .map((l) => {
         const body = (l.current_version_id && bodies.get(l.current_version_id)) || ''
-        const score = countHits(l.title, toks) * 5 + countHits((l.tags ?? []).join(' '), toks) * 3 + countHits(l.summary ?? '', toks) * 2 + Math.min(countHits(body, toks), toks.length)
+        const score = metaScore(l) + Math.min(countHits(body, toks), toks.length)
         return { l, body, score }
       })
       .filter((x) => x.score > 0)

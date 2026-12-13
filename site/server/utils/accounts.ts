@@ -24,7 +24,3 @@ export async function accountStatus(userId: string): Promise<AccountStatus | nul
   cache.set(userId, { status, until: Date.now() + TTL_MS })
   return status
 }
-
-export function forgetAccount(userId: string) {
-  cache.delete(userId)
-}

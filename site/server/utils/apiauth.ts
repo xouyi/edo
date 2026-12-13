@@ -3,12 +3,19 @@ import { accountStatus } from './accounts'
 import type { H3Event } from 'h3'
 
 const limiter = createRateLimiter(120, 60_000)
+// Throttles unknown or garbage keys per client IP before they cost a database lookup.
+const ipLimiter = createRateLimiter(300, 60_000)
 const TOUCH_EVERY_MS = 60_000
 
 /** Authenticates `Authorization: Bearer edo_...` and returns the key's owner. Throws HttpProblem. */
 export async function authenticateApiKey(event: H3Event): Promise<ApiAuth> {
   const key = parseBearer(getRequestHeader(event, 'authorization'))
   if (!key) throw new HttpProblem(401, 'unauthorized', 'missing or malformed API key')
+  const ip = ipLimiter(clientIp(event))
+  if (!ip.ok) {
+    setResponseHeader(event, 'Retry-After', ip.retryAfterSec)
+    throw new HttpProblem(429, 'rate_limited', `too many requests, retry in ${ip.retryAfterSec}s`)
+  }
   const hash = hashApiKey(key)
 
   const db = serviceClient()

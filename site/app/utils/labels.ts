@@ -1,4 +1,3 @@
-export const STATUS_LABEL = { unread: 'Unread', reading: 'Reading', done: 'Done' } as const
 export const LEVEL_LABEL: Record<string, string> = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' }
 export const KIND_LABEL: Record<string, string> = { project: 'Project', research: 'Research' }
 export const FEEDBACK_LABEL: Record<string, string> = {

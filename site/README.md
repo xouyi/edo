@@ -28,6 +28,7 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Closed single-o
    | `EDO_ALLOWED_EMAILS` | comma-separated allow-list; every route rejects other sessions, an empty list lets nobody in |
    | `EDO_SIGNUP` | optional, `closed` (default) or `open`: see "Accounts and sign-up". Read at runtime |
    | `RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET` | optional, server only: account e-mails through Resend, see "E-mail with Resend". `EDO_SITE_URL` (optional) fixes the address used in the links |
+   | `EDO_TRUST_PROXY` | not on Vercel. `1` only when you host behind your own reverse proxy that sets `X-Forwarded-For` (rate limits then count the visitor, not the proxy) |
    | `EDO_SECRET` | at least 32 random characters (`openssl rand -base64 32`). Seals practice questions into tokens; without it practice questions return a clear 503 |
    | `ANTHROPIC_API_KEY` | optional, server only. Open-answer grading, tutor, practice questions, refresher. Unset = AI features show a notice |
    | `EDO_CLAUDE_MODEL` | optional, default `claude-sonnet-5-5` |

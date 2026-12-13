@@ -54,6 +54,28 @@ describe('search_lessons', () => {
     expect(byBody.content).toContain('log-replication')
     expect(byBody.content).toMatch(/excerpt/)
   })
+  test('loads bodies only for the top matches when metadata matches fill the result', async () => {
+    const { exec, rows, c } = ctx()
+    for (let i = 0; i < 20; i++) rows.lessons!.push({ id: crypto.randomUUID(), user_id: A, project_id: rows.projects![0].id, slug: `zeta-${i}`, title: `Zeta ${i}`, summary: 's', tags: [], current_version_id: crypto.randomUUID(), version: 1, updated_at: new Date().toISOString() })
+    const asked = new Set<string>()
+    const from = c.db.from.bind(c.db)
+    c.db.from = ((t: string) => {
+      const q = from(t as never) as any
+      if (t !== 'lesson_versions') return q
+      const sel = q.select.bind(q)
+      q.select = (...a: unknown[]) => {
+        const r = sel(...a)
+        const inn = r.in.bind(r)
+        r.in = (col: string, ids: string[]) => { ids.forEach((i) => asked.add(i)); return inn(col, ids) }
+        return r
+      }
+      return q
+    }) as never
+    const r = await exec.execute('search_lessons', { query: 'zeta' })
+    expect(r.ok).toBe(true)
+    expect(asked.size).toBeGreaterThan(0)
+    expect(asked.size).toBeLessThan(rows.lessons!.length - 1)
+  })
   test("never returns another user's lessons, even when their text matches best", async () => {
     const { exec } = ctx()
     const r = await exec.execute('search_lessons', { query: 'raft leaders votes private' })

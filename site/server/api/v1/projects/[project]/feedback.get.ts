@@ -11,15 +11,24 @@ export default defineApiHandler(async (event, auth): Promise<ListFeedbackRespons
   if (!lessons.length) return { feedback: [] }
   const slugOf = new Map(lessons.map((l) => [l.id, l.slug as string]))
 
-  let q = db
-    .from('feedback')
-    .select('id, lesson_id, version, kind, quote, comment, created_at, resolved_at')
-    .eq('user_id', auth.userId)
-    .in('lesson_id', [...slugOf.keys()])
-    .order('created_at')
-  if (status === 'open') q = q.is('resolved_at', null)
-  const { data, error: fe } = await q
-  if (fe) throw fe
+  // Chunked so the ids never make the request URL too long.
+  const ids = [...slugOf.keys()]
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+  const pages = await Promise.all(
+    chunks.map(async (chunk) => {
+      let q = db
+        .from('feedback')
+        .select('id, lesson_id, version, kind, quote, comment, created_at, resolved_at')
+        .eq('user_id', auth.userId)
+        .in('lesson_id', chunk)
+      if (status === 'open') q = q.is('resolved_at', null)
+      const { data, error: fe } = await q
+      if (fe) throw fe
+      return data
+    }),
+  )
+  const data = pages.flat().sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0))
 
   return {
     feedback: data.map((f): FeedbackItem => ({

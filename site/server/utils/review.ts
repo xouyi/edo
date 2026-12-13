@@ -58,6 +58,8 @@ export async function ensureCard(user: SessionUser, lessonId: string, questionId
   return ins.data as CardRow
 }
 
+const DUPLICATE_WINDOW_MS = 5000
+
 /**
  * Records a graded review: review row, new schedule, and the quiz_miss feedback rule.
  * A card whose lesson is not finished yet (due_at null) keeps its SM-2 state but stays unscheduled;
@@ -70,6 +72,16 @@ export async function recordReview(
   const grade = gradeFor(p.result)
   const next = schedule({ intervalDays: p.card.interval_days, ease: p.card.ease, reps: p.card.reps, lapses: p.card.lapses }, grade)
   const dueAt = p.card.due_at === null ? null : dueDate(new Date(), next.intervalDays).toISOString()
+
+  // A retry or double tap lands seconds after the first submit: count it once.
+  const since = new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString()
+  const dup = await user.db.from('quiz_reviews').select('id').eq('card_id', p.card.id).eq('user_id', user.id).gte('created_at', since).limit(1)
+  if (dup.error) throw dup.error
+  if (dup.data?.length) {
+    const cur = await user.db.from('quiz_cards').select('due_at').eq('id', p.card.id).single()
+    if (cur.error) throw cur.error
+    return { dueAt: cur.data.due_at as string | null }
+  }
 
   const rev = await user.db.from('quiz_reviews').insert({
     user_id: user.id,

@@ -25,7 +25,7 @@ export function chatWriteStorage(user: { storage: unknown }) {
 export function serviceClient() {
   if (service) return service
   const url = useRuntimeConfig().public.supabase.url
-  const key = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
+  const key = process.env.SUPABASE_SERVICE_KEY
   if (!url || !key) throw new Error('Supabase URL or service-role key is not configured')
   service = create(url, key)
   return service

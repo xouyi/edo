@@ -76,6 +76,7 @@ Every variable:
 | `EDO_CLAUDE_MODEL` | optional | Claude model id | `claude-sonnet-5-5` (default) |
 | `EDO_TUTOR_WEB_SEARCH` | optional | The tutor's web search and video finding are on whenever a Claude key is set (billed per search). `0` turns them off | `0` |
 | `RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET` | for account e-mails | Confirmation and password-reset e-mails through [Resend](https://resend.com). Only needed when other people sign up, or to use "Forgot password?" | see [Accounts](#accounts) |
+| `EDO_TRUST_PROXY` | only behind your own reverse proxy | `1` makes the rate limits use the visitor's address from `X-Forwarded-For`. Leave unset on Vercel and when there is no proxy | `1` |
 | `EDO_SITE_URL` | optional | Public address of the site, used for the links in account e-mails. Unset: the address Supabase called the hook on | `https://edo.example.com` |
 | `EDO_DATABASE_URL` | for `edo site setup` / `check` only | Postgres connection string. Used by the CLI, **not** by the site; do not set it on Vercel | see step 2 |
 

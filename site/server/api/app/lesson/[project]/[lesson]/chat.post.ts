@@ -3,8 +3,6 @@ import { z } from 'zod'
 const bodySchema = z.object({
   message: z.string().trim().max(LIMITS.userMessageChars).default(''),
   quotes: z.array(z.string().trim().min(1).max(LIMITS.quoteChars * 2)).max(LIMITS.quotesPerMessage).default([]),
-  // Older clients send one quote.
-  quote: z.string().trim().max(LIMITS.quoteChars * 2).optional(),
   /** Answer the last question again (the previous answer is deleted). */
   regenerate: z.boolean().optional(),
 })
@@ -45,7 +43,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const { version, context } = await currentVersion(user, lesson, project.language as string)
-  const quotes = [...body.quotes, ...(body.quote ? [body.quote] : [])].slice(0, LIMITS.quotesPerMessage)
+  const quotes = body.quotes
   const columns = 'id, role, content, quotes, images'
   const hist = await user.db.from('chat_messages').select(columns).eq('lesson_id', lesson.id).eq('user_id', user.id).order('created_at', { ascending: false }).limit(LIMITS.historyMessages + 4)
   if (hist.error) throw hist.error

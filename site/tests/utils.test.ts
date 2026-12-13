@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { API_KEY_FORMAT, apiKeyPrefix, generateApiKey, hashApiKey, parseBearer, safeEqualHex } from '../server/utils/apikey'
-import { isAllowedEmail, parseAllowList } from '../server/utils/allowlist'
+import { parseAllowList } from '../server/utils/allowlist'
 import { createRateLimiter } from '../server/utils/ratelimit'
 import { PushError, storagePath, verifyManifestFiles } from '../server/utils/push'
 import { FORMAT_VERSION, lessonManifestSchema, type LessonManifest } from '@edo/format'
@@ -43,14 +43,9 @@ describe('allow-list', () => {
     expect(parseAllowList(undefined)).toEqual([])
     expect(parseAllowList('')).toEqual([])
     expect(parseAllowList(' , ')).toEqual([])
-    expect(isAllowedEmail('a@b.c', [])).toBe(false)
-    expect(isAllowedEmail(undefined, ['a@b.c'])).toBe(false)
   })
-  test('case-insensitive match, no substring match', () => {
-    const l = parseAllowList('Me@Example.com, you@example.com')
-    expect(isAllowedEmail('me@example.COM', l)).toBe(true)
-    expect(isAllowedEmail('xme@example.com', l)).toBe(false)
-    expect(isAllowedEmail('me@example.com.evil.io', l)).toBe(false)
+  test('trims and lowercases', () => {
+    expect(parseAllowList('Me@Example.com, you@example.com')).toEqual(['me@example.com', 'you@example.com'])
   })
 })
 

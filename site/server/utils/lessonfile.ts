@@ -20,10 +20,7 @@ export async function sendLessonFile(event: H3Event, kind: 'asset' | 'page') {
 
   const projectSlug = appSlug(event, 'project')
   const objectPath = storagePath(user.id, projectSlug, lesson.slug, file)
-  const { data: blob, error: de } = await user.storage.from(ASSET_BUCKET).download(objectPath)
-  if (de || !blob) throw createError({ statusCode: 404, statusMessage: 'not found' })
-
-  setResponseHeaders(event, {
+  const headers = {
     'Content-Type': file.contentType.startsWith('text/') ? `${file.contentType}; charset=utf-8` : file.contentType,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
@@ -37,11 +34,17 @@ export async function sendLessonFile(event: H3Event, kind: 'asset' | 'page') {
         ? "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
         : "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'",
     'Content-Disposition': 'inline',
-  })
+  }
+  // The ETag is the sha256 from the row, so a revalidation costs no download.
   if (getRequestHeader(event, 'if-none-match') === `"${file.sha256}"`) {
+    setResponseHeaders(event, headers)
     setResponseStatus(event, 304)
     return null
   }
+
+  const { data: blob, error: de } = await user.storage.from(ASSET_BUCKET).download(objectPath)
+  if (de || !blob) throw createError({ statusCode: 404, statusMessage: 'not found' })
+  setResponseHeaders(event, headers)
 
   const range = parseRange(getRequestHeader(event, 'range'), blob.size)
   if (range === 'invalid') {

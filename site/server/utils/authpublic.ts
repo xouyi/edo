@@ -10,7 +10,10 @@ export function anonClient() {
 }
 
 export function clientIp(event: H3Event): string {
-  return getRequestIP(event, { xForwardedFor: true }) || 'unknown'
+  // X-Forwarded-For is believed only where a proxy we know of overwrites it (Vercel, or the operator's own proxy with
+  // EDO_TRUST_PROXY=1). Anywhere else the client writes it and could dodge the per-IP limits.
+  const proxied = Boolean(process.env.VERCEL) || process.env.EDO_TRUST_PROXY === '1'
+  return getRequestIP(event, { xForwardedFor: proxied }) || 'unknown'
 }
 
 /** Throws a 429 with Retry-After when the limiter says no. */
