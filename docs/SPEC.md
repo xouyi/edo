@@ -221,10 +221,11 @@ The server:
 All tables and functions live in the Postgres schema `edo`, not `public`; every Supabase client
 uses `db: { schema: 'edo' }`. `anon` has no privileges there at all. Migration files run once each,
 in name order, one transaction per file, and are never edited after being applied. `edo site setup` records them in
-`edo.schema_migrations`. The four migrations: `20261206000000_init.sql` (schema, tables, RLS, `edo_push_version`, the private
+`edo.schema_migrations`. The five migrations: `20261206000000_init.sql` (schema, tables, RLS, `edo_push_version`, the private
 `edo-assets` bucket), `20261206010000_review_scheduling.sql` (quiz cards stay unscheduled until the lesson is marked done),
 `20261212000000_tutor_agent.sql` (chat quotes, images and tool activity; chat image storage policies),
-`20261213000000_accounts.sql` (per-user Claude key storage; rows may only reference the user's own lessons and cards).
+`20261213000000_accounts.sql` (per-user Claude key storage; rows may only reference the user's own lessons and cards),
+`20261214000000_chat_images_server_only.sql` (no browser role may write to Storage; the server writes chat images).
 
 Data model (see `supabase/migrations`): `api_keys`, `projects`, `lessons`, `lesson_versions`
 (frontmatter, body, quiz, files, content hash, version number), `progress`, `feedback`,

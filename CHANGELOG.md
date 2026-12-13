@@ -26,7 +26,7 @@ What exists:
   Supabase's Send Email hook (`RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET`, optional `EDO_SITE_URL`).
 - **Tutor**: web search and YouTube video finding (verified against YouTube's oEmbed endpoint), on whenever a Claude key is set;
   `EDO_TUTOR_WEB_SEARCH=0` turns them off.
-- **Database**: four migrations in the `edo` schema (`init`, `review_scheduling`, `tutor_agent`, `accounts`), applied by
+- **Database**: five migrations in the `edo` schema (`init`, `review_scheduling`, `tutor_agent`, `accounts`, `chat_images_server_only`), applied by
   `edo site setup`.
 - **Docs**: README, `docs/SELF-HOSTING.md`, `docs/SPEC.md`, `docs/RELEASING.md`, `AGENTS.md`, `llms.txt`.
 - **CI**: tests, typechecks, CLI build and a packed-binary smoke test on every push and pull request.

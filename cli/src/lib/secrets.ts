@@ -8,6 +8,9 @@ const RULES: [name: string, re: RegExp][] = [
   ['a GitHub token (gh*_...)', /\bgh[pousr]_[A-Za-z0-9]{30,}/],
   ['an AWS access key (AKIA...)', /\bAKIA[0-9A-Z]{16}\b/],
   ['a Slack token (xox...)', /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
+  ['a Supabase secret key (sb_secret_...)', /\bsb_secret_[A-Za-z0-9_-]{10,}/],
+  ['an edo API key (edo_...)', /\bedo_[0-9A-Za-z]{32,}/],
+  ['a Resend API key (re_...)', /\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}/],
   ['a JWT', /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/],
 ]
 const ASSIGNMENT = /(?<![A-Za-z0-9])(?:password|passwd|secret)\s*=\s*["']?([^\s"'`<>${}()[\],;]{4,})(?=$|[\s"'`;,)\]}])/i

@@ -15,6 +15,8 @@ export default defineApiHandler(async (event, auth): Promise<PushLessonResponse>
   if (!(getRequestHeader(event, 'content-type') ?? '').toLowerCase().startsWith('multipart/form-data')) {
     throw new HttpProblem(400, 'invalid_request', 'expected multipart/form-data')
   }
+  // Without a declared size the limits below could not be enforced before the whole body is in memory.
+  if (!getRequestHeader(event, 'content-length')) throw new HttpProblem(411, 'length_required', 'Content-Length is required')
   const declared = Number(getRequestHeader(event, 'content-length') ?? 0)
   if (declared > MAX_LESSON_BYTES + ENVELOPE_BYTES) {
     throw new HttpProblem(413, 'lesson_too_large', `request exceeds ${MAX_LESSON_BYTES} bytes`)

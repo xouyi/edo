@@ -44,3 +44,11 @@ Set \`password=<your-password>\` in .env.
 `)
   expect(scanText('lesson.md', text)).toEqual([])
 })
+
+test('the key formats this project itself uses are caught, look-alikes are not', () => {
+  expect(hits('SUPABASE_SERVICE_KEY=sb_secret_AbCdEf0123456789_xyz')).toBe(1)
+  expect(hits('EDO_API_KEY=edo_0123456789abcdefghijABCDEFGHIJ0123456789')).toBe(1)
+  expect(hits('RESEND_API_KEY=re_AbCd1234_0123456789abcdefghij')).toBe(1)
+  expect(hits('SUPABASE_KEY=sb_publishable_AbCdEf0123456789')).toBe(0)
+  expect(hits('run edo_push_version, see re_export_all_the_things_from_here and sb_secret_...')).toBe(0)
+})

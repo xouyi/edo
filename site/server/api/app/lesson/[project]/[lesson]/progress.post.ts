@@ -13,35 +13,26 @@ export default defineEventHandler(async (event) => {
   const { lesson } = await loadLesson(event, user)
   if (body.version > lesson.version) throw createError({ statusCode: 400, statusMessage: 'unknown version' })
 
-  const { data: cur, error } = await user.db.from('progress').select('*').eq('lesson_id', lesson.id).maybeSingle()
-  if (error) throw error
-
+  // Each request writes only the columns it means to change, and the unread -> reading step is conditional in the
+  // database. A scroll save that overlaps "Mark as done" can therefore never write an older status back over it.
   const now = new Date().toISOString()
-  const row = {
-    user_id: user.id,
-    lesson_id: lesson.id,
-    status: cur?.status ?? 'unread',
-    last_version_read: cur?.last_version_read ?? null,
-    scroll_position: cur?.scroll_position ?? 0,
-    started_at: cur?.started_at ?? null,
-    finished_at: cur?.finished_at ?? null,
-    updated_at: now,
-  }
+  const key = { user_id: user.id, lesson_id: lesson.id, updated_at: now }
+  const progress = () => user.db.from('progress')
+  const ok = (r: { error: unknown }) => { if (r.error) throw r.error }
+
   // Reading an old version never moves the scroll position of the latest one.
   const onLatest = body.version === lesson.version
-  if (body.scroll !== undefined && onLatest) row.scroll_position = body.scroll
+  const scroll = body.scroll !== undefined && onLatest ? { scroll_position: body.scroll } : {}
   if (body.status === 'done') {
-    row.status = 'done'
-    row.finished_at = now
-    row.last_version_read = body.version
-    row.started_at ??= now
-  } else if (body.status === 'reading' && onLatest && row.status === 'unread') {
-    row.status = 'reading'
-    row.started_at ??= now
-    row.last_version_read = body.version
+    ok(await progress().upsert({ ...key, ...scroll, status: 'done', finished_at: now, last_version_read: body.version }, { onConflict: 'user_id,lesson_id' }))
+    ok(await progress().update({ started_at: now }).eq('user_id', user.id).eq('lesson_id', lesson.id).is('started_at', null))
+  } else {
+    ok(await progress().upsert({ ...key, ...scroll }, { onConflict: 'user_id,lesson_id' }))
+    if (body.status === 'reading' && onLatest) {
+      ok(await progress().update({ status: 'reading', started_at: now, last_version_read: body.version }).eq('user_id', user.id).eq('lesson_id', lesson.id).eq('status', 'unread'))
+    }
   }
-
-  const { error: ue } = await user.db.from('progress').upsert(row, { onConflict: 'user_id,lesson_id' })
-  if (ue) throw ue
+  const { data: row, error } = await progress().select('status, scroll_position, last_version_read').eq('user_id', user.id).eq('lesson_id', lesson.id).single()
+  if (error) throw error
   return { status: row.status, scroll: row.scroll_position, lastVersionRead: row.last_version_read }
 })

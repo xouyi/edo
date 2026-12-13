@@ -14,7 +14,7 @@ async function asUser(uid: string, fn: () => Promise<void>) {
 const rejects = async (sql: string) => { let err: unknown; try { await db.exec(sql) } catch (e) { err = e } expect(err).toBeTruthy() }
 
 beforeAll(async () => {
-  db = await freshDb(Infinity)
+  db = await freshDb(3)
   await db.exec(`insert into auth.users (id, email) values ('${A}', 'a@x.test'), ('${B}', 'b@x.test')`)
   await db.exec(`insert into edo.projects (user_id, slug, title) values ('${A}', 'p', 'P')`)
   const l = await db.query<{ id: string }>(`insert into edo.lessons (user_id, project_id, slug, title) select '${A}', id, 'l', 'L' from edo.projects returning id`)

@@ -13,6 +13,8 @@ const bodySchema = z.object({
 async function readInput(event: Parameters<typeof readJson>[0]) {
   const type = getRequestHeader(event, 'content-type') ?? ''
   if (!type.startsWith('multipart/form-data')) return { body: await readJson(event, bodySchema), files: [] as Uint8Array[] }
+  // Without a declared size the limit below could not be enforced before the whole body is in memory.
+  if (!getRequestHeader(event, 'content-length')) throw createError({ statusCode: 411, statusMessage: 'Content-Length is required' })
   const len = Number(getRequestHeader(event, 'content-length') ?? 0)
   if (len > LIMITS.imagesTotalBytes + 200_000) throw createError({ statusCode: 413, statusMessage: 'request too large', data: { code: 'image_too_large' } })
   const parts = await readMultipartFormData(event).catch(() => undefined)
@@ -64,7 +66,7 @@ export default defineEventHandler(async (event) => {
     current = { text: lastUser.content, quotes: lastUser.quotes ?? [], refs: lastUser.images ?? [], userMessageId: lastUser.id }
   } else {
     if (!body.message && !checked.length) throw createError({ statusCode: 400, statusMessage: 'invalid body', data: { issues: ['message or image is required'] } })
-    const refs = checked.length ? await storeImages(user.storage, user.id, lesson.id, checked).catch((e) => {
+    const refs = checked.length ? await storeImages(chatWriteStorage(user), user.id, lesson.id, checked).catch((e) => {
       console.error('[chat] image upload failed:', (e as Error)?.name)
       throw createError({ statusCode: 502, statusMessage: 'could not store the image', data: { code: 'image_store_failed' } })
     }) : []
@@ -74,7 +76,7 @@ export default defineEventHandler(async (event) => {
       .select('id')
       .single()
     if (saved.error) {
-      await removeImages(user.storage, user.id, lesson.id, refs).catch(() => {})
+      await removeImages(chatWriteStorage(user), user.id, lesson.id, refs).catch(() => {})
       throw saved.error
     }
     current = { text: body.message, quotes, refs, userMessageId: saved.data.id as string }

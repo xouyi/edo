@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   const refs = (rows.data as { images: { key: string }[] | null }[]).flatMap((r) => r.images ?? [])
   if (refs.length) {
     try {
-      await removeImages(user.storage, user.id, lesson.id, refs)
+      await removeImages(chatWriteStorage(user), user.id, lesson.id, refs)
     } catch {
       // The rows are what the owner sees; a leftover object in their own private prefix is harmless. Say so instead of failing the clear.
       console.error('[chat] could not remove some stored images')
