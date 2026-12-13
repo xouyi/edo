@@ -9,6 +9,7 @@
     "typecheck": "bun run --filter '*' typecheck",
     "build:cli": "bun cli/scripts/build.ts",
     "smoke:cli": "bun cli/scripts/smoke.ts",
+    "bump": "bun cli/scripts/bump.ts",
     "test:site": "cd site && bun test && bun run typecheck",
     "check": "bun run test && bun run typecheck && bun run build:cli && bun run smoke:cli && bun run test:site"
   },

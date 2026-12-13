@@ -1,0 +1,50 @@
+name: Release
+
+# Pushing a tag `v<version>` publishes the CLI to npm and creates the GitHub release.
+# Needs one repository secret: NPM_TOKEN (see docs/RELEASING.md).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # create the GitHub release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Check, publish @xouyi/edo, create the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      # A tag that does not match the two version files would publish the wrong number: stop before anything else.
+      - name: The tag must equal the version in cli/package.json and skills/manifest.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          cli="$(node -p "require('./cli/package.json').version")"
+          skills="$(node -p "require('./skills/manifest.json').version")"
+          echo "tag=$tag cli=$cli skills=$skills"
+          [ "$tag" = "$cli" ] && [ "$tag" = "$skills" ]
+      - name: Install
+        run: bun install --frozen-lockfile && (cd site && bun install --frozen-lockfile)
+      - name: Everything CI runs
+        run: bun run check
+      - name: Publish to npm
+        working-directory: cli
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Create the GitHub release
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
