@@ -17,10 +17,10 @@ owner's self-hosted site (Nuxt + Supabase), where the owner reads, takes quizzes
 
 - Bun is installed (`bun --version`). The CLI does not run on Node.js. If Bun is missing, tell the user; do not install system
   software without asking.
-- The CLI. **It is not published on npm yet** (until the owner publishes `@xouyi/edo`). Choose, in this order:
+- The CLI, npm package `@xouyi/edo`. Choose, in this order:
   1. `edo --version` already works: use it.
-  2. Published: `bunx @xouyi/edo <command>` or `bun add -g @xouyi/edo`.
-  3. From source (works today):
+  2. `bunx @xouyi/edo <command>` (nothing installed), or `bun add -g @xouyi/edo` if the user wants the `edo` command.
+  3. From source:
      ```bash
      git clone https://github.com/xouyi/edo.git ~/edo && (cd ~/edo && bun install)
      # then use:  bun ~/edo/cli/src/index.ts <command>     (below, `edo` means whichever form you have)

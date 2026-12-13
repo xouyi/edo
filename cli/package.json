@@ -1,6 +1,6 @@
 {
   "name": "@xouyi/edo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "Turn what you did not understand into lessons: the edo CLI installs lesson-writing skills into Claude Code, Codex and Antigravity and pushes the lessons to your own site",
   "keywords": ["edo", "lessons", "learning", "spaced-repetition", "claude-code", "codex", "antigravity", "ai-agents", "cli", "bun"],

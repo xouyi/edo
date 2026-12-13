@@ -29,15 +29,14 @@ You need [Bun](https://bun.sh) 1.3 or newer. The CLI uses Bun's built-in APIs an
 
 ### Use edo in a project
 
-The CLI package `@xouyi/edo` is **not on npm yet**: it is published once the owner runs the release in
-[`docs/RELEASING.md`](docs/RELEASING.md). Until then, run it from a clone (this works today):
+Install the CLI from npm (package [`@xouyi/edo`](https://www.npmjs.com/package/@xouyi/edo)):
 
 ```bash
-git clone https://github.com/xouyi/edo.git ~/edo && (cd ~/edo && bun install)
-alias edo="bun $HOME/edo/cli/src/index.ts"     # put this in your shell profile
+bun add -g @xouyi/edo        # or run it without installing: bunx @xouyi/edo <command>
 ```
 
-After it is published, skip the clone: `bunx @xouyi/edo <command>` or `bun add -g @xouyi/edo`.
+To run it from source instead: `git clone https://github.com/xouyi/edo.git ~/edo && (cd ~/edo && bun install)`, then
+`bun ~/edo/cli/src/index.ts <command>`.
 
 ```bash
 cd ~/code/my-project

@@ -15,13 +15,12 @@ yourself.
 - Optional: a [Vercel](https://vercel.com) account, to reach the site from your phone without running it on your computer.
 - Optional: an Anthropic API key, for the tutor, open-answer grading and practice questions. Without it the site works and shows a
   notice where the AI features would be.
-- The edo CLI. It is **not published on npm yet** (see the README); until then run it from a clone, where `edo` below means
-  `bun /path/to/edo/cli/src/index.ts`:
+- The edo CLI: `bun add -g @xouyi/edo`. The site itself is not on npm, so you need a clone of the repository anyway; from it
+  the CLI also runs without installing, and `edo` below can mean `bun /path/to/edo/cli/src/index.ts`:
   ```bash
   git clone https://github.com/xouyi/edo.git && cd edo && bun install
   alias edo="bun $PWD/cli/src/index.ts"
   ```
-  Once published: `bun add -g @xouyi/edo`.
 
 The commands below run from the repository root (they read `site/.env` with `--env-file`).
 

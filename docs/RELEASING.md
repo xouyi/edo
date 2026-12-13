@@ -75,7 +75,7 @@ While the version is `0.x`, minor bumps may break.
    cd "$(mktemp -d)" && bunx @xouyi/edo@0.2.0 --version
    bunx @xouyi/edo@0.2.0 init --yes --agents claude && ls .claude/skills
    ```
-6. **After the first release**: remove the "not published yet" notices from `README.md`, `AGENTS.md` and `cli/README.md`.
+6. **Check the package page**: https://www.npmjs.com/package/@xouyi/edo shows the new version as `latest`.
 
 People who installed the CLI get the new version with `bun add -g @xouyi/edo@latest` (or automatically with `bunx @xouyi/edo`),
 then `edo update` in each project to refresh the skills.

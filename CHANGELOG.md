@@ -5,7 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### 0.1.0 (not released yet)
+## 0.1.1 - 2026-12-13
+
+- First release published by the GitHub workflow (npm trusted publishing). No change to the CLI's behaviour.
+- Docs: install from npm; the "not published yet" notices are gone.
+
+## 0.1.0 - 2026-12-13
 
 What exists:
 
