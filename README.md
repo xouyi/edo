@@ -156,8 +156,8 @@ A lesson takes at most 20 minutes; longer topics become several ordered lessons.
 
 ## Accounts
 
-- `EDO_SIGNUP=closed` (the default): only e-mails in `EDO_ALLOWED_EMAILS` can use the site; there is no sign-up page. You create each login with `edo site user add`.
-- `EDO_SIGNUP=open`: anyone can create an account at `/signup`, with e-mail confirmation required (account e-mails are sent through Resend). Password reset exists. `/terms` and `/privacy` have a baseline text and name the operator (`EDO_OPERATOR_NAME`, `EDO_CONTACT_EMAIL`).
+- `EDO_SIGNUP=closed`: only e-mails in `EDO_ALLOWED_EMAILS` can use the site; there is no sign-up page. You create each login with `edo site user add`.
+- `EDO_SIGNUP=open` (the default): anyone can create an account at `/signup`, with e-mail confirmation required (account e-mails are sent through Resend). Password reset exists. `/terms` and `/privacy` have a baseline text and name the operator (`EDO_OPERATOR_NAME`, `EDO_CONTACT_EMAIL`).
 - An open site has per-account quotas, a bot check (Cloudflare Turnstile, `EDO_TURNSTILE_SITE_KEY`) and account deletion in Settings.
 - Claude features use the server's `ANTHROPIC_API_KEY` only for the owner e-mails in `EDO_ALLOWED_EMAILS`. Every other user adds their own Claude API key in Settings, stored encrypted with `EDO_SECRET`.
 
@@ -167,7 +167,7 @@ Details and Supabase settings: [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md#acc
 
 - The site is private. Every route requires a session except the public pages (the landing page `/welcome`, `/login`, `/guide`, the
   password-reset and auth pages, `/terms`, `/privacy`; static text or auth forms, no data), and in the default closed mode the server
-  checks the signed-in email against an allow-list on every request. There is no sign-up page unless you set `EDO_SIGNUP=open`.
+  checks the signed-in email against an allow-list on every request. With `EDO_SIGNUP=closed` there is no sign-up page.
 - All tables live in a dedicated `edo` schema with row-level security. Nothing is granted to the anonymous role.
 - API keys for the CLI are shown once and stored only as a SHA-256 hash with a short prefix.
 - Before a lesson leaves your machine, `edo validate` and `edo push` scan it for credentials (private key blocks, common

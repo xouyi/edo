@@ -204,8 +204,8 @@ async function check(argv: string[]): Promise<number> {
   const checks: Check[] = []
   const add = (name: string, status: Status, message: string, required = true) => checks.push({ name, status, message, required })
   const secrets = [env.SUPABASE_KEY, env.SUPABASE_SERVICE_KEY, env.ANTHROPIC_API_KEY, env.EDO_SECRET, env.EDO_DATABASE_URL, env.RESEND_API_KEY, env.EDO_MAIL_HOOK_SECRET]
-  // The site's rule: exactly `open` opens sign-up, anything else is closed.
-  const open = (env.EDO_SIGNUP ?? '').trim().toLowerCase() === 'open'
+  // The site's rule: exactly `closed` closes sign-up, unset or anything else is open.
+  const open = (env.EDO_SIGNUP ?? '').trim().toLowerCase() !== 'closed'
   const safe = (s: string) => scrub(s, secrets)
 
   let base: string | null = null
@@ -277,7 +277,7 @@ async function check(argv: string[]): Promise<number> {
     const off = 'error' in r ? undefined : r.body?.disable_signup
     if ('error' in r) add(signups, 'FAIL', safe(r.error))
     else if (typeof off !== 'boolean') add(signups, 'FAIL', `could not read disable_signup (HTTP ${r.status})`)
-    else if (open) add(signups, off ? 'FAIL' : 'ok', off ? 'EDO_SIGNUP=open but Supabase refuses new users. Dashboard > Authentication > Sign In / Providers > turn on "Allow new users to sign up".' : 'EDO_SIGNUP=open and Supabase accepts new users')
+    else if (open) add(signups, off ? 'FAIL' : 'ok', off ? 'the site is open (EDO_SIGNUP is not closed) but Supabase refuses new users. Dashboard > Authentication > Sign In / Providers > turn on "Allow new users to sign up".' : 'EDO_SIGNUP=open and Supabase accepts new users')
     else add(signups, off ? 'ok' : 'FAIL', off ? 'public sign-ups are off' : 'public sign-ups are enabled. Dashboard > Authentication > Sign In / Providers > turn off "Allow new users to sign up" (or set EDO_SIGNUP=open if the site is meant to be open).')
   }
 

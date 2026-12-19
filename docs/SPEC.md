@@ -190,7 +190,7 @@ The server:
 
 ### Accounts
 
-- Access mode. One server variable, `EDO_SIGNUP`: `closed` (default; unset or any other value) or `open`.
+- Access mode. One server variable, `EDO_SIGNUP`: `open` (default; unset or any other value) or `closed`.
   - `closed`: only e-mails in `EDO_ALLOWED_EMAILS` may use the site; an empty list means nobody. There is no
     `/signup` (404) and the UI never offers sign-up. Logins are created with `edo site user add <email>`.
   - `open`: anyone can create an account at `/signup`; any account with a confirmed e-mail address may use the

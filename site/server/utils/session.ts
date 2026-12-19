@@ -19,7 +19,7 @@ export const DB_SCHEMA = 'edo'
 
 export type SessionState = { user: SessionUser } | { denied: 'anonymous' | 'not-allowed' | 'unconfirmed' }
 
-/** `EDO_SIGNUP` from the server environment: `open` or `closed` (default; any other value means closed). */
+/** `EDO_SIGNUP` from the server environment: `closed` or `open` (default; unset or any other value means open). */
 export function currentSignupMode(): SignupMode {
   return parseSignupMode(process.env.EDO_SIGNUP ?? useRuntimeConfig().edoSignup)
 }

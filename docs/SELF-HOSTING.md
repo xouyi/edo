@@ -69,7 +69,7 @@ Every variable:
 | `SUPABASE_KEY` | yes | Publishable key. Safe for the browser; row-level security protects the data | `sb_publishable_...` |
 | `SUPABASE_SERVICE_KEY` | yes | Secret key. **Server only**, bypasses row-level security; used by the CLI API and storage uploads. Never expose it | `sb_secret_...` |
 | `EDO_ALLOWED_EMAILS` | yes | Comma-separated e-mail addresses allowed to use the site. Empty means nobody can sign in | `you@example.com` |
-| `EDO_SIGNUP` | optional | `closed` (default) or `open`. Open means anyone can create an account; see [Accounts](#accounts). Read at runtime | `closed` |
+| `EDO_SIGNUP` | optional | `open` (default) or `closed`. Open means anyone can create an account; see [Accounts](#accounts). Read at runtime | `closed` |
 | `EDO_SECRET` | for practice questions and personal Claude keys | At least 32 random characters; seals practice-question tokens and encrypts users' own Claude keys. Keep it stable | `openssl rand -base64 32` |
 | `ANTHROPIC_API_KEY` | optional | Turns on the tutor, AI grading, practice questions. Server only. Empty: the AI features show a notice | `sk-ant-...` |
 | `EDO_CLAUDE_MODEL` | optional | Claude model id | `claude-sonnet-5-5` (default) |
@@ -82,7 +82,7 @@ Every variable:
 | `EDO_SITE_URL` | optional | Public address of the site, used for the links in account e-mails. Unset: the address Supabase called the hook on | `https://edo.example.com` |
 | `EDO_DATABASE_URL` | for `edo site setup` / `check` only | Postgres connection string. Used by the CLI, **not** by the site; do not set it on Vercel | see step 2 |
 
-`site/.env.example` lists the same variables. `EDO_SIGNUP` and the e-mail variables matter only if you open the site to other people; leave them unset otherwise.
+`site/.env.example` lists the same variables. For a site only you use, set `EDO_SIGNUP=closed`; the e-mail variables are then needed only for "Forgot password?".
 
 Check the file before going on: `edo site check --env-file site/.env` (it will report what is still missing; the database parts
 pass after step 4).
@@ -103,8 +103,8 @@ Project Settings > API (or Integrations > Data API > Settings) > **Exposed schem
 ### 5. Close public sign-ups (you)
 
 Dashboard > Authentication > Sign In / Providers > turn **off** "Allow new users to sign up" and leave social providers off.
-The site's default is a closed system (`EDO_ALLOWED_EMAILS` plus no sign-up page), but Supabase's own sign-up endpoint is public
-unless you close it. `edo site check` fails while it is on. **Skip this step only if you are opening sign-ups** (see [Accounts](#accounts)): with `EDO_SIGNUP=open` in the env file the check expects the switch to be on instead.
+A closed site has no sign-up page and admits only `EDO_ALLOWED_EMAILS`, but Supabase's own sign-up endpoint is public
+unless you close it. `edo site check` fails while it is on. **This step is for a closed site (`EDO_SIGNUP=closed`).** On an open site, the default (see [Accounts](#accounts)), leave the switch on: the check expects it on.
 
 ### 6. Create your login (you)
 
@@ -166,9 +166,9 @@ edo status
 
 > The exact steps for opening sign-ups (Supabase settings, Resend, the hook, Site URL, Terms and Privacy) are in [`site/README.md`](../site/README.md), "Accounts and sign-up" and "E-mail with Resend". Everything else in this guide is for the default closed site.
 
-- **Closed (`EDO_SIGNUP=closed`, the default).** Only e-mail addresses in `EDO_ALLOWED_EMAILS` can use the
+- **Closed (`EDO_SIGNUP=closed`).** Only e-mail addresses in `EDO_ALLOWED_EMAILS` can use the
   site, and there is no sign-up page. You create each login with `edo site user add`. Claude features use the server's `ANTHROPIC_API_KEY`.
-- **Open (`EDO_SIGNUP=open`).** Anyone can create an account at `/signup`; e-mail confirmation is required. This needs a real
+- **Open (`EDO_SIGNUP=open`, the default).** Anyone can create an account at `/signup`; e-mail confirmation is required. This needs a real
   e-mail sender, because Supabase's built-in mailer is for testing only and heavily rate limited. edo sends account e-mails through
   Resend: verify your domain there, set `RESEND_API_KEY`, `EDO_MAIL_FROM` and `EDO_MAIL_HOOK_SECRET`, and enable Supabase's Send Email
   hook (Authentication > Hooks) with the URL `https://<your site>/api/public/auth/email-hook`. Also set Authentication > URL

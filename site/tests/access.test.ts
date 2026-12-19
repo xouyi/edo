@@ -4,20 +4,19 @@ import { decideAccess, parseSignupMode } from '../shared/utils/access'
 const LIST = ['owner@example.com']
 
 describe('parseSignupMode', () => {
-  test('only the word open opens; everything else is closed', () => {
-    expect(parseSignupMode('open')).toBe('open')
-    expect(parseSignupMode(' OPEN ')).toBe('open')
-    for (const v of [undefined, null, '', 'closed', 'true', '1', 'yes', 'opened', 'open!', 'on', 'public']) expect(parseSignupMode(v)).toBe('closed')
+  test('only the word closed closes; unset and everything else is open', () => {
+    expect(parseSignupMode('closed')).toBe('closed')
+    expect(parseSignupMode(' CLOSED ')).toBe('closed')
+    for (const v of [undefined, null, '', 'open', 'false', '0', 'no', 'close', 'closed!', 'off', 'private']) expect(parseSignupMode(v)).toBe('open')
   })
 })
 
 describe('decideAccess: truth table', () => {
   type Row = { mode: string | undefined; list: string[]; email: string | null | undefined; confirmed: boolean | null | undefined; expect: string }
   const rows: Row[] = [
-    // closed (explicit, unset, unknown value): only listed AND confirmed
+    // closed (explicit only): only listed AND confirmed
     { mode: 'closed', list: LIST, email: 'owner@example.com', confirmed: true, expect: 'allowed:owner' },
-    { mode: undefined, list: LIST, email: 'owner@example.com', confirmed: true, expect: 'allowed:owner' },
-    { mode: 'garbage', list: LIST, email: 'owner@example.com', confirmed: true, expect: 'allowed:owner' },
+    { mode: ' CLOSED ', list: LIST, email: 'stranger@example.com', confirmed: true, expect: 'denied:invitation-only' },
     { mode: 'closed', list: LIST, email: ' Owner@Example.COM ', confirmed: true, expect: 'allowed:owner' },
     { mode: 'closed', list: LIST, email: 'owner@example.com', confirmed: false, expect: 'denied:unconfirmed' },
     { mode: 'closed', list: LIST, email: 'owner@example.com', confirmed: undefined, expect: 'denied:unconfirmed' },
@@ -25,7 +24,8 @@ describe('decideAccess: truth table', () => {
     { mode: 'closed', list: LIST, email: 'stranger@example.com', confirmed: true, expect: 'denied:invitation-only' },
     { mode: 'closed', list: LIST, email: 'stranger@example.com', confirmed: false, expect: 'denied:invitation-only' },
     { mode: 'closed', list: [], email: 'owner@example.com', confirmed: true, expect: 'denied:invitation-only' },
-    { mode: undefined, list: [], email: 'anyone@example.com', confirmed: true, expect: 'denied:invitation-only' },
+    { mode: undefined, list: [], email: 'anyone@example.com', confirmed: true, expect: 'allowed:user' },
+    { mode: 'garbage', list: LIST, email: 'stranger@example.com', confirmed: true, expect: 'allowed:user' },
     { mode: 'closed', list: LIST, email: 'owner@example.com.evil.io', confirmed: true, expect: 'denied:invitation-only' },
     { mode: 'closed', list: LIST, email: 'xowner@example.com', confirmed: true, expect: 'denied:invitation-only' },
     { mode: 'closed', list: LIST, email: '', confirmed: true, expect: 'denied:no-email' },

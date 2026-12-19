@@ -12,8 +12,8 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Closed single-o
    order, creates the `edo` schema (all tables, row-level security, the `edo_push_version` function) plus the private
    `edo-assets` bucket, and exposes `edo` in the Data API.
 3. **Create your login**: `SUPABASE_URL=... SUPABASE_SERVICE_KEY=... edo site user add you@example.com` (asks for the password).
-4. **Disable public sign-ups** (for a closed site, the default): Supabase dashboard -> Authentication -> Sign In / Providers -> turn off
-   "Allow new users to sign up", leave every social provider off. With `EDO_SIGNUP` unset there is no sign-up page in the site.
+4. **Disable public sign-ups** (only for a closed site, `EDO_SIGNUP=closed`): Supabase dashboard -> Authentication -> Sign In / Providers -> turn off
+   "Allow new users to sign up", leave every social provider off. With `EDO_SIGNUP=closed` there is no sign-up page in the site.
    (Opening it later: see "Accounts and sign-up".)
 5. **Import the repo in Vercel**: Add New -> Project -> the GitHub repo, **Root Directory `site`**. Keep "Include source
    files outside of the Root Directory in the Build Step" enabled (the default): `@edo/format` is installed from
@@ -26,7 +26,7 @@ HTTP API (`/api/v1`), you read them on phone, tablet or desktop. Closed single-o
    | `SUPABASE_URL`, `SUPABASE_KEY` | project URL and publishable key. Read at build time into the public config: redeploy after changing |
    | `SUPABASE_SERVICE_KEY` | secret key, **server only**, read at runtime. Never expose it |
    | `EDO_ALLOWED_EMAILS` | comma-separated allow-list; every route rejects other sessions, an empty list lets nobody in |
-   | `EDO_SIGNUP` | optional, `closed` (default) or `open`: see "Accounts and sign-up". Read at runtime |
+   | `EDO_SIGNUP` | optional, `open` (default) or `closed`: see "Accounts and sign-up". Read at runtime |
    | `RESEND_API_KEY`, `EDO_MAIL_FROM`, `EDO_MAIL_HOOK_SECRET` | optional, server only: account e-mails through Resend, see "E-mail with Resend". `EDO_SITE_URL` (optional) fixes the address used in the links |
    | `EDO_OPERATOR_NAME`, `EDO_CONTACT_EMAIL` | who runs this site and how to reach them; shown on `/terms` and `/privacy`. Set both on an open site |
    | `EDO_TURNSTILE_SITE_KEY` | optional, the PUBLIC Cloudflare Turnstile site key; shows the bot check on the auth forms. See "Bot check" before setting it up |
@@ -70,9 +70,9 @@ The site is **not** part of the root Bun workspace: it has its own lockfile, and
 
 ## Accounts and sign-up
 
-One server variable, `EDO_SIGNUP`, decides who can use the site. Unset or any value other than `open` means `closed`.
+One server variable, `EDO_SIGNUP`, decides who can use the site. Unset or any value other than `closed` means `open`.
 
-| | `closed` (default) | `open` |
+| | `closed` | `open` (default) |
 | --- | --- | --- |
 | Who may use the site | only the e-mails in `EDO_ALLOWED_EMAILS` (an empty list = nobody) | any account whose e-mail address is **confirmed** |
 | `/signup` | does not exist (404, also for the sign-up API) | create an account: e-mail, password of 12+ characters, Terms and Privacy |
@@ -118,7 +118,7 @@ Every Claude call picks the key per user (`server/utils/claude.ts`, `server/util
    services receive data, limits, deletion). Set `EDO_OPERATOR_NAME` and `EDO_CONTACT_EMAIL` so they name you; read both pages and edit
    `app/pages/terms.vue` / `app/pages/privacy.vue` where your deployment differs (other providers, age limit, governing law). It is not
    legal advice: have it reviewed if you run the site for more than friends.
-6. **Environment**: set `EDO_SIGNUP=open`, keep `EDO_ALLOWED_EMAILS` (now the owners), make sure `EDO_SECRET` is set, redeploy.
+6. **Environment**: leave `EDO_SIGNUP` unset (or `open`), keep `EDO_ALLOWED_EMAILS` (now the owners), make sure `EDO_SECRET` is set, redeploy.
 7. **Check**: sign up with a spare address, open the e-mail, confirm; sign out; "Forgot password?"; add a (test) Claude key in Settings. Check
    `/signup`, `/login`, `/welcome` render the sign-up links and `/api/app/me` still answers 401 without a session.
 
@@ -167,7 +167,7 @@ server-side sessions:
 - **Confirm sign up**: `<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Confirm your e-mail address</a>`
 - **Reset password**: `<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a>`
 
-To go back to a closed site: unset `EDO_SIGNUP` (or `closed`) and redeploy. Existing accounts stay in Supabase but can no longer sign in
+To go back to a closed site: set `EDO_SIGNUP=closed` and redeploy. Existing accounts stay in Supabase but can no longer sign in
 unless they are on the list; switch **Allow new users to sign up** off in the dashboard again.
 
 ### Bot check (Cloudflare Turnstile)

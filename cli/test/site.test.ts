@@ -316,6 +316,7 @@ async function runCheck(w: World, env: Record<string, string> = {}) {
     EDO_ALLOWED_EMAILS: 'me@example.com',
     ANTHROPIC_API_KEY: SECRETS[1]!,
     EDO_SECRET: SECRETS[2]!,
+    EDO_SIGNUP: 'closed',
     ...env,
   })
   s.stop()
@@ -365,7 +366,7 @@ describe('site check', () => {
     for (const r of [s, b, m, a]) noSecrets(r)
   })
 
-  test('EDO_SIGNUP=open turns the sign-up check around and requires the mail settings', async () => {
+  test('an open site (EDO_SIGNUP unset or open) turns the sign-up check around and requires the mail settings', async () => {
     const mail = { RESEND_API_KEY: 're_0123456789abcdefSECRET', EDO_MAIL_FROM: 'edo <no-reply@example.com>', EDO_MAIL_HOOK_SECRET: 'v1,whsec_MDEyMzQ1Njc4OWFiY2RlZg==' }
     const good = await runCheck({ ...OK, disableSignup: false }, { EDO_SIGNUP: 'open', ...mail })
     expect(good.code).toBe(0)
@@ -376,7 +377,7 @@ describe('site check', () => {
     const refused = await runCheck(OK, { EDO_SIGNUP: 'open', ...mail })
     expect(refused.code).toBe(1)
     expect(refused.out).toContain('turn on "Allow new users to sign up"')
-    const noMail = await runCheck({ ...OK, disableSignup: false }, { EDO_SIGNUP: 'open' })
+    const noMail = await runCheck({ ...OK, disableSignup: false }, { EDO_SIGNUP: '' })
     expect(noMail.code).toBe(1)
     expect(noMail.out).toContain('RESEND_API_KEY, EDO_MAIL_FROM, EDO_MAIL_HOOK_SECRET not set')
     const half = await runCheck(OK, { RESEND_API_KEY: mail.RESEND_API_KEY })

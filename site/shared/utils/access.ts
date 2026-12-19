@@ -4,9 +4,9 @@
 
 export type SignupMode = 'open' | 'closed'
 
-/** `EDO_SIGNUP`: only the exact word `open` (any case, surrounding spaces ignored) opens the site. Anything else is `closed` (fail-closed). */
+/** `EDO_SIGNUP`: only the exact word `closed` (any case, surrounding spaces ignored) closes the site. Unset or anything else is `open`. */
 export function parseSignupMode(raw: string | null | undefined): SignupMode {
-  return typeof raw === 'string' && raw.trim().toLowerCase() === 'open' ? 'open' : 'closed'
+  return typeof raw === 'string' && raw.trim().toLowerCase() === 'closed' ? 'closed' : 'open'
 }
 
 export type AccessDenial =
@@ -20,7 +20,7 @@ export type AccessDenial =
 export type AccessDecision = { allowed: true; owner: boolean } | { allowed: false; reason: AccessDenial }
 
 export interface AccessInput {
-  /** `EDO_SIGNUP`, raw or already parsed. Unknown values mean `closed`. */
+  /** `EDO_SIGNUP`, raw or already parsed. Unset or unknown values mean `open`. */
   mode: string | null | undefined
   /** Parsed `EDO_ALLOWED_EMAILS`. In `closed` mode it gates access, in `open` mode it only designates owners. */
   allowList: readonly string[]
