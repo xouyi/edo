@@ -15,10 +15,10 @@ export function webSearchEnabled(flag: string | undefined, hasKey: boolean): boo
 
 /** Cost guards. */
 export const LIMITS = {
-  userMessageChars: 2000,
+  userMessageChars: 8000,
   quoteChars: 1000,
-  historyMessages: 12,
-  historyMessageChars: 4000,
+  historyMessages: 24,
+  historyMessageChars: 8000,
   /** Output budget of ONE model call inside a tutor turn. */
   chatMaxTokens: 4000,
   /** Output budget of a whole tutor turn (all calls of the agent loop together). */

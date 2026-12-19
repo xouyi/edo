@@ -267,8 +267,8 @@ const empty = computed(() => !chat.messages.value.length)
       <!-- Empty: what the tutor can do, and a few ways to start. -->
       <section v-if="empty && !off" class="flex flex-col gap-3 py-2">
         <div>
-          <h3 class="text-base font-semibold">Ask about this lesson</h3>
-          <p class="mt-1 text-sm text-muted-foreground">Select text in the lesson and tap “Ask about this” to attach it. Add a screenshot with <ImagePlus class="inline size-3.5 align-text-bottom" aria-hidden="true" />. I can also look through your other lessons and pass on what is unclear to your agent.</p>
+          <h3 class="text-base font-semibold">Ask anything</h3>
+          <p class="mt-1 text-sm text-muted-foreground">I know this lesson, but you set the topic: ask for code, a deeper explanation, a review of something you paste, or anything else. Select text in the lesson and tap “Ask about this” to attach it. Add a screenshot with <ImagePlus class="inline size-3.5 align-text-bottom" aria-hidden="true" />. I can also look through your other lessons and pass on what is unclear to your agent.</p>
         </div>
         <ul class="flex flex-col gap-2" aria-label="Ways to start">
           <li v-for="s in data?.starters" :key="s">

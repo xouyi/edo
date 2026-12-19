@@ -79,7 +79,7 @@ function onPick(e: Event) {
       :rows="1"
       :maxlength="max"
       :disabled="disabled"
-      placeholder="Ask about this lesson…"
+      placeholder="Ask anything…"
       style="outline: none"
       class="max-h-40 min-h-11 resize-none rounded-2xl border-0 bg-transparent px-3.5 py-3 text-base shadow-none focus-visible:ring-0 md:text-sm"
       @keydown="onKey"
