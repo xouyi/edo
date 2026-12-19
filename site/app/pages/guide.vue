@@ -20,7 +20,7 @@ const sections = [
   { id: 'loop-h', label: 'The loop' },
   { id: 'setup-h', label: 'Set up once' },
   { id: 'init-h', label: 'Add edo to a project' },
-  { id: 'lesson-h', label: 'Get a lesson' },
+  { id: 'lesson-h', label: 'Get your first lesson' },
   { id: 'daily-h', label: 'Your daily hour' },
   { id: 'unclear-h', label: 'When something is unclear' },
   { id: 'know-h', label: 'Good to know' },
@@ -63,8 +63,20 @@ const install = 'bun add -g @xouyi/edo\nedo --version'
 const login = 'edo login'
 const init = 'edo init --agents claude,codex,antigravity'
 const push = 'edo validate\nedo push'
-const research = 'mkdir learn-raft && cd learn-raft\nedo init --agents claude'
-const feedback = 'edo pull\n# the agent revises the lessons, then:\nedo push --message "Explained leader election with an example"'
+const research = 'mkdir learn-raft && cd learn-raft\nedo init --agents claude\nclaude'
+const startAgent = 'claude        # or: codex, or open the folder in Antigravity'
+// What the reader types to the agent. Each one matches the trigger phrases of a skill in skills/*/SKILL.md.
+const sayLesson = "I didn't understand how the login works in this project. Make a lesson about it."
+const sayPush = 'Push the lesson.'
+const sayResearch = 'Research Raft from scratch and make lessons.'
+const sayBacklog = 'Process the backlog.'
+const sayFeedback = 'Process the feedback.'
+const says = [
+  { say: '"I didn\'t understand X, make a lesson"', tr: '"bunu anlamadım, ders hazırla"', skill: 'edo-lesson', does: 'Writes one lesson with a quiz about something in your code.' },
+  { say: '"Research X from scratch and make lessons"', tr: '"araştır ve ders hazırla"', skill: 'edo-research', does: 'Reads sources on the web and writes a short series of lessons.' },
+  { say: '"Process the backlog"', tr: '"backlog\'u işle"', skill: 'edo-backlog', does: 'Turns the notes it collected while you worked into lessons.' },
+  { say: '"Process the feedback"', tr: '"geri bildirimleri işle"', skill: 'edo-revise', does: 'Rewrites the parts you marked on this site and uploads the new version.' },
+]
 
 const loop = [
   { icon: FilePen, title: 'The agent writes a lesson', text: 'Into .edo/lessons/ in your project.' },
@@ -172,28 +184,63 @@ const loop = [
       </section>
 
       <section class="flex flex-col gap-4" aria-labelledby="lesson-h">
-        <h2 id="lesson-h" class="text-2xl font-semibold tracking-tight">5. Get a lesson</h2>
-        <p>Talk to your agent in the project. When you don't understand something it did, say so. These phrases work in English and Turkish:</p>
-        <ul class="lp-list">
-          <li>“I didn't understand this, make a lesson” / “bunu anlamadım, ders hazırla”</li>
-          <li>“Teach me how this works” / “bana bunu anlat”</li>
-        </ul>
-        <p>The agent writes a short lesson with a quiz, checks it, and tells you it is ready. Upload it:</p>
-        <ElfCodeBlock :code="push" lang="bash" filename="terminal" header wrap class="w-full" />
-        <p>It shows up on <NuxtLink to="/" class="text-primary underline underline-offset-4">Today</NuxtLink>.</p>
+        <h2 id="lesson-h" class="text-2xl font-semibold tracking-tight">5. Get your first lesson</h2>
+        <p>From here on you don't run edo yourself. You talk to your agent, and it does the work.</p>
+        <ol class="lp-steps">
+          <li>
+            Start your agent in the project folder. If it was already open, close it and start it again so it sees the new skills.
+            <ElfCodeBlock :code="startAgent" lang="bash" filename="terminal" header wrap class="mt-3 w-full" />
+          </li>
+          <li>
+            Type this to the agent. Replace “how the login works” with the thing you didn't understand:
+            <ElfCodeBlock :code="sayLesson" lang="text" filename="say to your agent" header wrap class="mt-3 w-full" />
+            <p class="mt-3 text-sm text-muted-foreground">
+              The agent picks the skill <code>edo-lesson</code> by itself. In Claude Code you can also call it by name: <code>/edo-lesson how the login works</code>.
+            </p>
+          </li>
+          <li>
+            Wait a minute or two. The agent writes the lesson and its quiz into <code>.edo/lessons/</code>, checks them, and tells you it is ready.
+          </li>
+          <li>
+            Publish it. Lessons are uploaded only when you ask:
+            <ElfCodeBlock :code="sayPush" lang="text" filename="say to your agent" header wrap class="mt-3 w-full" />
+            <p class="mt-3 text-sm text-muted-foreground">Or run it yourself:</p>
+            <ElfCodeBlock :code="push" lang="bash" filename="terminal" header wrap class="mt-3 w-full" />
+          </li>
+          <li>
+            Open <NuxtLink to="/" class="text-primary underline underline-offset-4">Today</NuxtLink> on this site. The lesson is there.
+          </li>
+        </ol>
 
-        <h3 class="mt-4 text-lg font-semibold">Learn a topic from scratch</h3>
-        <p>
-          Give it its own folder and set up edo there. Then ask: “research Raft and make lessons” / “araştır ve ders hazırla”.
-          The agent reads sources on the web and writes a short series of lessons.
-        </p>
+        <h3 class="mt-4 text-lg font-semibold">Everything you can say</h3>
+        <p>Four sentences cover all of edo. English or Turkish both work, in your own words.</p>
+        <div class="overflow-x-auto rounded-lg border">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-muted/50 text-muted-foreground">
+              <tr><th class="px-4 py-2.5 font-medium">You say</th><th class="px-4 py-2.5 font-medium">The agent</th><th class="px-4 py-2.5 font-medium max-sm:hidden">Skill</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in says" :key="r.skill" class="border-t align-top">
+                <td class="px-4 py-3">{{ r.say }}<br><span class="text-muted-foreground">{{ r.tr }}</span></td>
+                <td class="px-4 py-3">{{ r.does }}<code class="mt-1 block w-fit sm:hidden">{{ r.skill }}</code></td>
+                <td class="px-4 py-3 whitespace-nowrap max-sm:hidden"><code>{{ r.skill }}</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="mt-4 text-lg font-semibold">Learn a topic that is not in your code</h3>
+        <p>Make an empty folder for the topic, set up edo in it, and start the agent there:</p>
         <ElfCodeBlock :code="research" lang="bash" filename="terminal" header wrap class="w-full" />
+        <p>Then say what you want to learn. The agent reads sources on the web and writes a short series of lessons. Publish them the same way.</p>
+        <ElfCodeBlock :code="sayResearch" lang="text" filename="say to your agent" header wrap class="w-full" />
 
-        <h3 class="mt-4 text-lg font-semibold">The backlog</h3>
+        <h3 class="mt-4 text-lg font-semibold">Lessons from your normal work</h3>
         <p>
-          While you work, the agent quietly notes things worth a lesson in <code>.edo/backlog.md</code>. It doesn't interrupt you.
-          When you have time, say “process the backlog” / “backlog'u işle” and it turns the notes into lessons.
+          You don't have to ask every time. While you work, the agent notes things worth a lesson in <code>.edo/backlog.md</code>, without interrupting you.
+          When you have time, say:
         </p>
+        <ElfCodeBlock :code="sayBacklog" lang="text" filename="say to your agent" header wrap class="w-full" />
       </section>
 
       <section class="flex flex-col gap-4" aria-labelledby="daily-h">
@@ -224,8 +271,9 @@ const loop = [
         <p>
           For a quick answer, use the <strong>Ask</strong> tab. The tutor is Claude: it answers from the lesson and your other lessons, and can search the web or find videos (they are checked with YouTube first; tap <strong>Suggest for this lesson</strong> on one to ask your agent to add it). It helps you now, but it doesn't change the lesson.
         </p>
-        <p>To fix the lesson itself, go back to your agent and say “process the feedback” / “geri bildirimleri işle”. It runs:</p>
-        <ElfCodeBlock :code="feedback" lang="bash" filename="terminal" header wrap class="w-full" />
+        <p>To fix the lesson itself, go back to your agent in the project and say:</p>
+        <ElfCodeBlock :code="sayFeedback" lang="text" filename="say to your agent" header wrap class="w-full" />
+        <p>It downloads what you marked, rewrites those parts and uploads the new version. You don't run anything.</p>
         <p>
           The lesson then appears as <strong>Updated</strong> on Today. Read the new version and press “I read the update”. Older versions stay available in the version menu.
         </p>
