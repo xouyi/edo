@@ -20,9 +20,9 @@ export const LIMITS = {
   historyMessages: 12,
   historyMessageChars: 4000,
   /** Output budget of ONE model call inside a tutor turn. */
-  chatMaxTokens: 2000,
+  chatMaxTokens: 4000,
   /** Output budget of a whole tutor turn (all calls of the agent loop together). */
-  turnOutputTokens: 6000,
+  turnOutputTokens: 12000,
   /** Model calls per tutor turn (each tool round trip is one more call). */
   maxIterations: 6,
   maxImages: 4,
