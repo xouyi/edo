@@ -59,8 +59,7 @@ onMounted(() => {
   })
 })
 
-const install = `bun install   # once, in the edo repo
-alias edo="bun /path/to/edo/cli/src/index.ts"`
+const install = 'bun add -g @xouyi/edo\nedo --version'
 const login = 'edo login'
 const init = 'edo init --agents claude,codex,antigravity'
 const push = 'edo validate\nedo push'
@@ -146,7 +145,7 @@ const loop = [
         <p>Do this on the computer where you code.</p>
         <ol class="lp-steps">
           <li>
-            Install the CLI. Until it is published, run it from the repo:
+            Install the CLI from npm. It needs <a href="https://bun.sh" target="_blank" rel="noopener" class="underline">Bun</a>; to try it without installing, use <code>bunx @xouyi/edo</code> in place of <code>edo</code>.
             <ElfCodeBlock :code="install" lang="bash" filename="terminal" header wrap class="mt-3 w-full" />
           </li>
           <li>
