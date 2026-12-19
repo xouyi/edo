@@ -77,5 +77,7 @@ export default defineNuxtConfig({
     },
   },
 
-  nitro: { experimental: { openAPI: false } },
+  // @edo/format ships TypeScript. Where the install copies it into node_modules (Vercel) instead of linking it,
+  // Nitro would skip it, so it is taken out of the "do not compile node_modules" rule.
+  nitro: { experimental: { openAPI: false }, esbuild: { options: { exclude: /[\\/]node_modules[\\/](?!@edo[\\/]format[\\/])/ } } },
 })
