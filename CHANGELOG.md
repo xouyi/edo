@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## 0.1.2 - 2026-12-26
+
+- Skills: `edo-lesson` and `edo-revise` now put the real code of every call they explain into the lesson (path and line range,
+  both sides of HTTP, database and SDK calls), so the tutor can answer from it instead of guessing.
 - **Changed, check your deployment**: sign-up is open by default. Set `EDO_SIGNUP=closed` to keep an invitation-only site
   (before, unset meant closed and `EDO_SIGNUP=open` opened it).
 - Site: Terms and Privacy pages with real baseline text, naming the operator from `EDO_OPERATOR_NAME` / `EDO_CONTACT_EMAIL`;

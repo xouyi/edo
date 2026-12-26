@@ -23,7 +23,7 @@ Write one lesson about one concept in this project, in the user's language, in t
 6. **Write `quiz.yaml`** per `reference/quiz-guide.md`: 3 to 5 questions that test application.
 7. **Videos (optional).** Only when a good video genuinely helps. Follow `reference/video-guide.md` exactly: search the web, then `edo video check`. Zero videos is a fine answer.
 8. **Visuals (optional).** Only when a picture or interactive page teaches better than text. Follow `reference/visuals-guide.md`.
-9. **Validate.** Run `edo validate <slug>`. Fix every issue it prints (schema, missing files, secret scan, dead video URLs) and re-run until exit code 0. Do not suppress the secret scan with `edo:allow-secret` unless the line is a deliberately fake example; prefer rewriting it.
+9. **Validate.** First check: every call I explain appears as real code with its path. Then run `edo validate <slug>`. Fix every issue it prints (schema, missing files, secret scan, dead video URLs) and re-run until exit code 0. Do not suppress the secret scan with `edo:allow-secret` unless the line is a deliberately fake example; prefer rewriting it.
 10. **Publish or hand over.**
     - If the user asked to publish, or the project instructions (CLAUDE.md / AGENTS.md) say to push automatically: `edo push <slug>`.
     - Otherwise do not push. Tell the user, in their language and in one or two sentences: the lesson `<slug>` is ready in `.edo/lessons/<slug>/`, and `edo push <slug>` publishes it.
@@ -31,7 +31,11 @@ Write one lesson about one concept in this project, in the user's language, in t
 ## Rules
 
 - `.edo/` is the source of truth. Edit lessons only there.
-- Never paste secrets, tokens or `.env` values into a lesson, quiz or html page; use obvious placeholders (`YOUR_API_KEY`).
+- The site's tutor sees only the lesson text, never the code. So every function, call, query, config or flow you explain from this project is shown as real code from the repository: copied verbatim (no paraphrase, no pseudo-code), in a fenced block with a language tag, preceded by its path and line range (`server/utils/embeddings.ts:12-31`).
+- Trim to the lines that matter (about 25 per block, as the style guide says) and mark omissions with `// ...` (or that language's comment). Never alter names, parameters or argument order.
+- A call that crosses a boundary (HTTP request, database/RPC call, SDK call) is shown from both sides when both are in the repo: the call site and what it calls (e.g. the SQL function signature).
+- If the code makes the lesson too long, split the topic into two lessons; do not drop the code.
+- Never paste secrets, tokens or `.env` values into a lesson, quiz or html page; use obvious placeholders (`YOUR_API_KEY`). This beats "verbatim": replace a literal secret in quoted code and say you did.
 - Do not claim the user "should already know" the thing being taught.
 - Do not change application code while writing a lesson, unless the user asks. If you find a bug while researching the lesson, mention it in chat, not silently in the lesson.
 - Tick off the matching line in `.edo/backlog.md` if the lesson came from there (`- [x]`).
